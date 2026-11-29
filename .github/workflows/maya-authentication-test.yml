@@ -7,7 +7,7 @@ permissions: {}
 jobs:
   authenticate:
     if: github.ref == 'refs/heads/main'
-    environment: Maya developer
+    environment: 'Maya deveoper'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
