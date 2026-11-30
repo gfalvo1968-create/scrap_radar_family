@@ -2,6 +2,9 @@
 (function(){
 var caseFiles=[];
 var caseRunPending=false;
+var reportPhotoUrls=[];
+function clearReportPhotoUrls(){reportPhotoUrls.forEach(function(u){if(u)URL.revokeObjectURL(u)});reportPhotoUrls=[];}
+window.addEventListener('boardSenseCaseReportReset',clearReportPhotoUrls);
 function verifiedPhotoCount(payload, submittedCount){
   var count=payload&&payload.photo_count;
   if(!Number.isInteger(count)||count!==submittedCount||!Array.isArray(payload.views)||payload.views.length!==count||!payload.combined||typeof payload.combined!=='object'){
@@ -293,6 +296,7 @@ async function run(){
     if(itemKind==='processor'&&(!p.combined||p.combined.status!=='component_inspection'))throw new Error('Processor mode was not confirmed by the server. Reload and retry; no board valuation is shown.');
     reportHeading(p.combined&&p.combined.status==='component_inspection');
     var d=p.combined||{},idg=d.same_board_verification||{},identityBlocked=d.status==='case_identity_failed'||d.status==='case_identity_clarification'||idg.block_reconciliation,objectBlocked=!pcbGate(d).confirmed,blocked=identityBlocked||objectBlocked;
+    if(!blocked){reportPhotoUrls=submittedFiles.map(function(file){try{return URL.createObjectURL(file)}catch(_){return ''}});p.__localReportPhotos=reportPhotoUrls.slice();}
     try{window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload:p,blocked:blocked}}))}catch(_){}
     if(objectBlocked){
       try{localStorage.removeItem(HANDOFF_KEY)}catch(_){}
