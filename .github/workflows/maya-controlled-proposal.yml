@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Copy reviewed documentation proposal to isolated app branch
+      - name: Copy reviewed allowlisted proposal to isolated app branch
         env:
           MAYA_APP_PRIVATE_KEY: ${{ secrets.MAYA_APP_PRIVATE_KEY }}
           MAYA_APP_ID: '5982491'
@@ -104,7 +104,7 @@ jobs:
               data = api("/installation/repositories", token)
               if data.get("total_count") != 1 or [r["full_name"] for r in data["repositories"]] != [repo]:
                   raise SystemExit("Unexpected repository scope")
-              # First real-use phase deliberately permits only new Markdown notes.
+              # Permit documentation and explicitly listed public static pages only.
               # Never execute, import, checkout, or interpolate proposal content.
               import re
               proposal = os.environ["PROPOSAL_SHA"]
@@ -119,12 +119,16 @@ jobs:
                   raise SystemExit("Proposal must be one commit directly based on current main")
               files = change.get("files", [])
               if not 1 <= len(files) <= 5:
-                  raise SystemExit("Expected one to five new Markdown notes")
+                  raise SystemExit("Expected one to five allowlisted files")
               entries = []
+              static_paths = {"index.html": "modified", "sitemap.xml": "modified",
+                              "bulletin_board.html": "added", "recovery_warehouse.html": "added"}
               for item in files:
                   path = item["filename"]
-                  if item["status"] != "added" or not re.fullmatch(r"doc/maya-[a-z0-9][a-z0-9-]{0,60}\.md", path):
-                      raise SystemExit("Only new doc/maya-*.md notes are allowed")
+                  is_note = item["status"] == "added" and re.fullmatch(r"doc/maya-[a-z0-9][a-z0-9-]{0,60}\.md", path)
+                  is_static = static_paths.get(path) == item["status"]
+                  if not (is_note or is_static):
+                      raise SystemExit("Proposal path or change type is not allowlisted")
                   blob = api("/repos/" + repo + "/git/blobs/" + item["sha"], token)
                   if blob.get("encoding") != "base64" or not 0 < blob.get("size", 0) <= 32768:
                       raise SystemExit("Invalid note size or encoding")
@@ -140,17 +144,17 @@ jobs:
               tree = api("/repos/" + repo + "/git/trees", token,
                          {"base_tree": base["tree"]["sha"], "tree": entries})
               commit = api("/repos/" + repo + "/git/commits", token,
-                           {"message": "Maya app: owner-approved documentation proposal",
+                           {"message": "Maya app: owner-approved allowlisted proposal",
                             "tree": tree["sha"], "parents": [sha]})
               run_id = os.environ["GITHUB_RUN_ID"]
               attempt = os.environ["GITHUB_RUN_ATTEMPT"]
               if not run_id.isdecimal() or not attempt.isdecimal():
                   raise SystemExit("Unexpected run identity")
-              branch = "maya-doc-" + run_id + "-" + attempt
+              branch = "maya-proposal-" + run_id + "-" + attempt
               api("/repos/" + repo + "/git/refs", token,
                   {"ref": "refs/heads/" + branch, "sha": commit["sha"]})
               pr = api("/repos/" + repo + "/pulls", token,
-                  {"title": "Maya Developer documentation proposal",
+                  {"title": "Maya Developer controlled proposal",
                    "head": branch, "base": "main", "draft": True,
                    "body": "Owner-gated copy of proposal commit " + proposal +
                            ". Review actual diff and checks independently. No automatic merge."})
