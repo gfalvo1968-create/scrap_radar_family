@@ -41,6 +41,23 @@ jobs:
           private_key = os.environ.pop("MAYA_APP_PRIVATE_KEY")
           if not private_key:
               raise SystemExit("Missing protected environment secret")
+          # Never log secret contents, OpenSSL stderr, or derived key material.
+          private_key = private_key.strip().replace("\r\n", "\n").replace("\r", "\n")
+          if "\n" not in private_key and "\\n" in private_key:
+              private_key = private_key.replace("\\n", "\n")
+          lines = private_key.splitlines()
+          allowed = {"-----BEGIN RSA PRIVATE KEY-----": "-----END RSA PRIVATE KEY-----",
+                     "-----BEGIN PRIVATE KEY-----": "-----END PRIVATE KEY-----"}
+          if not lines or lines[0] not in allowed:
+              raise SystemExit("PEM header missing or unsupported: copy the file contents, not its name.")
+          if len(lines) < 3 or lines[-1] != allowed[lines[0]]:
+              raise SystemExit("PEM footer missing or does not match header.")
+          try:
+              base64.b64decode("".join(lines[1:-1]), validate=True)
+          except (ValueError, TypeError):
+              raise SystemExit("PEM body is not valid base64.")
+          private_key += "\n"
+          print("PEM envelope and base64 checks passed.")
           now = int(time.time())
           claims = {"iat": now-60, "exp": now+300, "iss": os.environ["MAYA_APP_ID"]}
           unsigned = b64(b'{"alg":"RS256","typ":"JWT"}') + "." + b64(json.dumps(claims).encode())
@@ -51,9 +68,17 @@ jobs:
               with os.fdopen(fd, "w") as handle:
                   handle.write(private_key)
               del private_key
-              signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", keyfile],
-                  input=unsigned.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                  check=True).stdout
+              check = subprocess.run(["openssl", "rsa", "-in", keyfile, "-passin", "pass:", "-check", "-noout"],
+                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+              if check.returncode != 0:
+                  raise SystemExit("OpenSSL rejected the RSA private key: invalid, encrypted, or unsupported key data.")
+              print("OpenSSL RSA key validation passed.")
+              signed = subprocess.run(["openssl", "dgst", "-sha256", "-sign", keyfile, "-passin", "pass:"],
+                  input=unsigned.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15)
+              if signed.returncode != 0 or not signed.stdout:
+                  raise SystemExit("RSA key validation passed but SHA-256 signing failed.")
+              signature = signed.stdout
+              print("RSA signing passed.")
           jwt = unsigned + "." + b64(signature)
           print("::add-mask::" + jwt, flush=True)
           repo = "gfalvo1968-create/scrap_radar_family"
