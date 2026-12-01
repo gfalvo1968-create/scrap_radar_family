@@ -7,7 +7,46 @@
   function diagnosticGate(data){var x=(data&&data.combined)||data||{};return x.same_board_verification||(x.case_analysis&&x.case_analysis.identity_gate)||x.identity||null}
   function esc(v){return String(v==null?'':v).replace(/[&<>]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]})}
   function isIndependentWholeRequest(r){return !!r&&(r.request_type==='independent_whole_board_identity_photo'||r.detector_reason==='insufficient_independent_whole_board_evidence')}
-  function showDiagnostics(d,data){
+  // Only use the exact local files submitted with this response. No uploads or persistent crops.
+  function appendInspectionCrops(d,panel,pairs,files){
+    if(!Array.isArray(files)||!files.length)return;
+    var w=d.defaultView;
+    if(!w||typeof w.createImageBitmap!=='function')return;
+    function validBox(b){return Array.isArray(b)&&b.length===4&&b.every(function(x){return typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1})&&b[2]>b[0]&&b[3]>b[1]}
+    async function draw(file,box,canvas){
+      var bitmap=await w.createImageBitmap(file);
+      try{
+        var x=box[0]*bitmap.width,y=box[1]*bitmap.height,sw=(box[2]-box[0])*bitmap.width,sh=(box[3]-box[1])*bitmap.height;
+        canvas.width=220;canvas.height=Math.max(1,Math.min(440,Math.round(220*sh/sw)));
+        canvas.getContext('2d').drawImage(bitmap,x,y,sw,sh,0,0,canvas.width,canvas.height);
+      }finally{bitmap.close()}
+    }
+    pairs.forEach(function(p){
+      var g=p.spike_glass_registration||{},v=p.views||[];
+      if(g.status!=='same_face_overlap_candidate'||!Array.isArray(g.inspection_targets)||!Number.isInteger(v[0])||!Number.isInteger(v[1])||!files[v[0]-1]||!files[v[1]-1])return;
+      var targets=g.inspection_targets.slice(0,4).filter(function(t){return t.inspection_only===true&&validBox(t.view_a_box)&&validBox(t.view_b_box)});
+      if(!targets.length)return;
+      var group=d.createElement('div');group.style.cssText='margin-top:12px;border-top:1px solid #777;padding-top:8px';
+      var btn=d.createElement('button');btn.type='button';btn.textContent='Inspect matched regions: photos '+v.join(' / ');
+      var output=d.createElement('div');group.appendChild(btn);group.appendChild(output);panel.appendChild(group);
+      btn.onclick=async function(){
+        btn.disabled=true;output.textContent='Local magnified previews (approximate alignment; not component identification or identity proof).';
+        try{
+          for(var i=0;i<targets.length;i++){
+            var t=targets[i],row=d.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:8px 0';
+            var title=d.createElement('div');title.textContent='Registered landmark '+(i+1);output.appendChild(title);output.appendChild(row);
+            for(var j=0;j<2;j++){
+              var col=d.createElement('div');col.style.cssText='flex:1;min-width:100px;max-width:220px';
+              var label=d.createElement('div');label.textContent='Photo '+v[j];col.appendChild(label);
+              var canvas=d.createElement('canvas');canvas.style.cssText='width:100%;height:auto;background:#111';col.appendChild(canvas);row.appendChild(col);
+              await draw(files[v[j]-1],j===0?t.view_a_box:t.view_b_box,canvas);
+            }
+          }
+        }catch(e){var msg=d.createElement('div');msg.textContent='Local preview unavailable; numerical diagnostics remain valid.';output.appendChild(msg)}
+      };
+    });
+  }
+  function showDiagnostics(d,data,submittedFiles){
     var old=d.getElementById('stagingFrameDiagnostics');if(old)old.remove();
     var gate=diagnosticGate(data);if(!gate)return;
     var combinedCase=(data&&data.combined)||{};
@@ -87,7 +126,7 @@
       searches.forEach(function(s,i){html+='<br><br><b>Web search photo '+esc(s.view||i+1)+'</b> • '+esc(s.status||'n/a');if(s.query)html+='<br>Query: '+esc(s.query);(s.matches||[]).slice(0,3).forEach(function(m){html+='<br>• '+esc(m.title||'untitled')+(m.source?' ['+esc(m.source)+']':'')});if(s.error)html+='<br>Error: '+esc(s.error)});
       if(tool.reference_consensus){html+='<br><br><b>Reference consensus:</b> '+esc(tool.reference_consensus.support||tool.reference_consensus.status||'n/a');if((tool.reference_consensus.common_tokens||[]).length)html+='<br>Common terms: '+esc(tool.reference_consensus.common_tokens.join(', '))}
     }
-    panel.innerHTML=html;d.body.appendChild(panel);var x=d.getElementById('stagingDiagClose');if(x)x.onclick=function(){panel.remove()};
+    panel.innerHTML=html;d.body.appendChild(panel);appendInspectionCrops(d,panel,pairs,submittedFiles);var x=d.getElementById('stagingDiagClose');if(x)x.onclick=function(){panel.remove()};
   }
   function installTesterAccess(d){
     var w=d.defaultView;if(!w)return;w.API=STAGING_API;
@@ -110,7 +149,7 @@
         opts.headers=headers;opts.redirect='error';
         var request=typeof input==='string'?url:new w.Request(url,input);
         return originalFetch(request,opts).then(function(res){
-          if(parsed.pathname==='/analyze-case')res.clone().json().then(function(data){showDiagnostics(d,data)}).catch(function(){});
+          if(parsed.pathname==='/analyze-case'){var submitted=opts.body instanceof w.FormData?opts.body.getAll('files'):[];res.clone().json().then(function(data){showDiagnostics(d,data,submitted)}).catch(function(){})}
           return res;
         });
       };
