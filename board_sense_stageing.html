@@ -63,6 +63,22 @@
     });
     var combined=(data&&data.combined)||{},tool=combined.spike_tool_use||null,views=(data&&data.views)||[];
     if(views.length){html+='<hr><b style="color:#7dff7d">PHYSICAL FINGERPRINTS</b>';views.forEach(function(v,i){var fp=v.physical_fingerprint||{};html+='<br><b>Photo '+esc(v.view_number||i+1)+'</b> coverage='+esc(fp.coverage||'n/a')+' quality='+esc(fp.geometry_quality||'n/a')+' aspect='+esc(fp.board_aspect==null?'n/a':fp.board_aspect)+' holes='+esc(fp.hole_count==null?'n/a':fp.hole_count)+' landmarks='+esc(fp.landmark_count==null?'n/a':fp.landmark_count)})}
+    // Inspection-only registration diagnostics: no influence on identity or grading.
+    var overlap=(data&&data.photo_overlap_diagnostics)||null;
+    var pairs=overlap&&Array.isArray(overlap.pairs)?overlap.pairs:[];
+    var detailCount=pairs.filter(function(p){return !!p.spike_glass_registration}).length;
+    html+='<hr><b style="color:#00d4ff">SPIKE GLASS • HIGH-DETAIL MATCHING</b>';
+    html+='<br>Inspection only. Matching layouts do not establish unique physical identity.';
+    html+='<br>Pair diagnostics: '+esc(pairs.length)+' • High-detail results: '+esc(detailCount);
+    if(!detailCount)html+='<br>No high-detail registration results returned. Check staging backend version or diagnostic availability.';
+    pairs.forEach(function(p){
+      var g=p.spike_glass_registration||null;
+      var pairLabel=Array.isArray(p.views)?p.views.join(' / '):'unknown';
+      html+='<br><b>Photos '+esc(pairLabel)+'</b> • '+esc(g?g.status:(p.exact_duplicate?'duplicate upload':'high-detail unavailable'));
+      if(!g)return;
+      html+='<br>Mutual matches: '+esc(g.mutual_matches==null?'n/a':g.mutual_matches)+' • Inliers: '+esc(g.inliers==null?'n/a':g.inliers)+' • Inlier fraction: '+esc(g.inlier_fraction==null?'n/a':g.inlier_fraction);
+      if(Array.isArray(g.coverage))html+='<br>Board coverage: '+esc(g.coverage.map(function(v){return typeof v==='number'?(v*100).toFixed(1)+'%':'n/a'}).join(' / '));
+    });
     if(tool){
       html+='<hr><b style="color:#00d4ff">SPIKE TOOL USE</b><br>Status: '+esc(tool.status||'n/a')+'<br>Used: '+esc((tool.tools_used||[]).join(', ')||'none')+'<br>Identity override: '+String(!!tool.identity_override);
       if(tool.independent_whole_view_count!=null)html+='<br>Independent whole-board views: '+esc(tool.independent_whole_view_count);
