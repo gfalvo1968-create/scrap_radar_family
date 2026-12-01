@@ -142,7 +142,7 @@
         var opts=Object.assign({},init||{});
         var headers=new w.Headers(opts.headers||(input&&input.headers)||{});
         headers.delete('x-board-sense-tester-key');
-        if(['/analyze','/analyze-case','/analyze-pair','/analyze-spike-pair'].indexOf(parsed.pathname)!==-1){
+        if(['/analyze','/analyze-case','/analyze-pair','/analyze-spike-pair','/internal/reference-library/verify'].indexOf(parsed.pathname)!==-1){
           var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
           if(key)headers.set('x-board-sense-tester-key',key);
         }
@@ -159,6 +159,23 @@
     banner.textContent='STAGING ONLY • Target build 6690f73 • '+STAGING_API+' • build verified in Railway, not by this page';
     banner.style.cssText='padding:10px;background:#332600;color:#ffd700;border:1px solid #ffd700;font:bold 13px monospace;overflow-wrap:anywhere';
     d.body.prepend(banner);
+    if(!d.getElementById('spikeLibraryVerifyBtn')){
+      var verify=d.createElement('button');verify.id='spikeLibraryVerifyBtn';verify.type='button';verify.textContent='Verify SPIKE library';verify.style.cssText='margin:8px;padding:10px;border:1px solid #ffd700;background:#111;color:#ffd700;border-radius:8px';
+      var output=d.createElement('div');output.setAttribute('role','status');output.style.cssText='color:#ffd700;padding:8px;white-space:pre-wrap';
+      verify.onclick=async function(){
+        var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
+        if(!key){output.textContent='Save tester access first.';return}
+        verify.disabled=true;output.textContent='Verifying private library...';
+        try{
+          var res=await w.fetch(STAGING_API+'/internal/reference-library/verify',{method:'POST',cache:'no-store',redirect:'error'});
+          var data=await res.json();
+          if(res.ok&&data.status==='verified'){output.textContent='Verified: '+data.verified_count+' | Approved: '+data.approved_count+' | Recognition: '+(data.recognition_enabled?'enabled':'disabled')+(data.cached?' (cached)':'')}
+          else{output.textContent='Verification not completed (HTTP '+res.status+'). '+(data.status||'Check tester access and staging.')}
+        }catch(_){output.textContent='Verification request failed. Check staging connection.'}
+        finally{verify.disabled=false}
+      };
+      banner.appendChild(verify);banner.appendChild(output);
+    }
     if(d.getElementById('boardSenseTesterAccessBtn'))return;
     var btn=d.createElement('button');btn.id='boardSenseTesterAccessBtn';btn.type='button';var saved='';try{saved=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}btn.textContent=saved?'✅ STAGING • Tester Access Saved':'🧪 STAGING • Tester Access';btn.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;padding:10px 14px;border-radius:12px;border:1px solid #ffd700;background:#111;color:#ffd700;font-weight:700;box-shadow:0 0 14px rgba(255,215,0,.35)';btn.onclick=function(){var existing='';try{existing=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}var entered=w.prompt(existing?'Tester access is already saved. Enter a NEW key to replace it. Leave blank to keep it. Type CLEAR to disable.':'Enter the Board Sense tester key.','');if(entered===null)return;entered=String(entered).trim();try{if(existing&&!entered){btn.textContent='✅ STAGING • Tester Access Saved';return}if(entered.toUpperCase()==='CLEAR'){w.localStorage.removeItem(TESTER_STORAGE_KEY);btn.textContent='🧪 STAGING • Tester Access';return}if(entered){w.localStorage.setItem(TESTER_STORAGE_KEY,entered);btn.textContent='✅ STAGING • Tester Access Saved'}}catch(_){w.alert('Tester key could not be saved on this browser.')}};d.body.appendChild(btn)
   }
