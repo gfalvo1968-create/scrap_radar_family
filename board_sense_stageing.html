@@ -164,10 +164,10 @@
       var output=d.createElement('div');output.setAttribute('role','status');output.style.cssText='color:#ffd700;padding:8px;white-space:pre-wrap';
       verify.onclick=async function(){
         var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
-        if(!key){output.textContent='Save tester access first.';return}
+        if(!key.trim()){output.textContent='Save tester access first.';return}
         verify.disabled=true;output.textContent='Verifying private library...';
         try{
-          var res=await w.fetch(STAGING_API+'/internal/reference-library/verify',{method:'POST',cache:'no-store',redirect:'error'});
+          var res=await window.fetch(STAGING_API+'/internal/reference-library/verify',{method:'POST',headers:{'x-board-sense-tester-key':key.trim()},credentials:'omit',cache:'no-store',redirect:'error'});
           var data=await res.json();
           if(res.ok&&data.status==='verified'){output.textContent='Verified: '+data.verified_count+' | Approved: '+data.approved_count+' | Recognition: '+(data.recognition_enabled?'enabled':'disabled')+(data.cached?' (cached)':'')}
           else{output.textContent='Verification not completed (HTTP '+res.status+'). '+(data.status||'Check tester access and staging.')}
