@@ -47,6 +47,20 @@
     });
   }
   function showDiagnostics(d,data,submittedFiles){
+    var review=d.getElementById('spikeReferenceInspectionResults');
+    if(review){
+      var evidence=data&&data.reference_inspection;
+      review.textContent='';
+      if(evidence){
+        var lines=['Reference inspection: '+String(evidence.status||'unknown'),'Evidence only; identity and grading unchanged.'];
+        (evidence.views||[]).forEach(function(v){
+          var p=v.perspective||{}, o=v.original||{};
+          var best=(p.candidates||[])[0];
+          lines.push('View '+v.view_number+': '+(o.status||v.status||'unresolved')+' | '+(p.status||'unresolved')+(best?' | '+best.inliers+' matching points':''));
+        });
+        review.textContent=lines.join('\n');
+      }
+    }
     var old=d.getElementById('stagingFrameDiagnostics');if(old)old.remove();
     var gate=diagnosticGate(data);if(!gate)return;
     var combinedCase=(data&&data.combined)||{};
@@ -146,6 +160,12 @@
           var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
           if(key)headers.set('x-board-sense-tester-key',key);
         }
+        if(parsed.pathname==='/analyze-case' && opts.body instanceof w.FormData){
+          var toggle=d.getElementById('spikeReferenceInspectionToggle');
+          if(toggle&&toggle.checked&&headers.has('x-board-sense-tester-key')&&(opts.body.get('item_kind')||'auto')==='auto'){
+            opts.body.set('reference_inspection','true');
+          }
+        }
         opts.headers=headers;opts.redirect='error';
         var request=typeof input==='string'?url:new w.Request(url,input);
         return originalFetch(request,opts).then(function(res){
@@ -175,6 +195,12 @@
         finally{verify.disabled=false}
       };
       banner.appendChild(verify);banner.appendChild(output);
+    }
+    if(!d.getElementById('spikeReferenceInspectionToggle')){
+      var label=d.createElement('label');label.style.cssText='display:block;padding:8px;color:#ffd700';
+      var toggle=d.createElement('input');toggle.type='checkbox';toggle.id='spikeReferenceInspectionToggle';toggle.checked=false;
+      label.appendChild(toggle);label.appendChild(d.createTextNode(' Experimental reference inspection (tester only)'));banner.appendChild(label);
+      var review=d.createElement('div');review.id='spikeReferenceInspectionResults';review.setAttribute('role','status');review.style.cssText='white-space:pre-wrap;padding:8px;color:#ffd700';banner.appendChild(review);
     }
     if(d.getElementById('boardSenseTesterAccessBtn'))return;
     var btn=d.createElement('button');btn.id='boardSenseTesterAccessBtn';btn.type='button';var saved='';try{saved=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}btn.textContent=saved?'✅ STAGING • Tester Access Saved':'🧪 STAGING • Tester Access';btn.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;padding:10px 14px;border-radius:12px;border:1px solid #ffd700;background:#111;color:#ffd700;font-weight:700;box-shadow:0 0 14px rgba(255,215,0,.35)';btn.onclick=function(){var existing='';try{existing=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}var entered=w.prompt(existing?'Tester access is already saved. Enter a NEW key to replace it. Leave blank to keep it. Type CLEAR to disable.':'Enter the Board Sense tester key.','');if(entered===null)return;entered=String(entered).trim();try{if(existing&&!entered){btn.textContent='✅ STAGING • Tester Access Saved';return}if(entered.toUpperCase()==='CLEAR'){w.localStorage.removeItem(TESTER_STORAGE_KEY);btn.textContent='🧪 STAGING • Tester Access';return}if(entered){w.localStorage.setItem(TESTER_STORAGE_KEY,entered);btn.textContent='✅ STAGING • Tester Access Saved'}}catch(_){w.alert('Tester key could not be saved on this browser.')}};d.body.appendChild(btn)
