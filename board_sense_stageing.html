@@ -94,6 +94,14 @@
         }
       },250);
     }
+    if(gate.status==='NON_BOARD_VIEW_REQUIRES_RETAKE'){
+      var unsupported=gate.unsupported_views||[];
+      var flagged=unsupported.map(function(v){return 'Photo '+v.view+': '+(v.mode==='component'?'component-only classification':'PCB classification unresolved')});
+      setTimeout(function(){
+        var u=d.getElementById('uploadStatus');
+        if(u)u.textContent='Board screening needs review. '+(flagged.length?flagged.join('; ')+'. ':'')+'A failed screening check is not proof of a non-board object. Combined grading remains paused.';
+      },250);
+    }
     var blocks=gate.frame_blocks||[];
     var panel=d.createElement('div');panel.id='stagingFrameDiagnostics';
     panel.style.cssText='position:fixed;left:10px;right:10px;bottom:62px;z-index:99998;max-height:42vh;overflow:auto;background:#080808;color:#e8e8e8;border:1px solid #ffd700;border-radius:12px;padding:10px 12px;font:12px/1.4 monospace;box-shadow:0 0 18px rgba(255,215,0,.25)';
@@ -104,6 +112,13 @@
       var independentLabel=requests.some(isIndependentWholeRequest);
       html+='<div style="margin-top:6px;color:#ffd700"><b>'+(independentLabel?'INDEPENDENT VIEW REQUEST':'CLARIFICATION REQUEST')+'</b></div>';
       requests.forEach(function(r){var prefix=r.flagged_view!=null?'Photo '+esc(r.flagged_view)+': ':'';html+='<div>'+prefix+esc(r.instruction||'Add the requested identity photo.')+'</div>'});
+    }
+    if(gate.status==='NON_BOARD_VIEW_REQUIRES_RETAKE'){
+      html+='<hr><b style="color:#ffd700">PCB SCREENING HOLD</b>';
+      (gate.unsupported_views||[]).forEach(function(v){
+        html+='<br>Photo '+esc(v.view)+': '+esc(v.mode==='component'?'Component-only classification':'PCB classification unresolved')+' • '+esc(v.label||'No label');
+      });
+      html+='<br>Reference evidence is advisory. A screening hold is not a verified non-board identification.';
     }
     if(!blocks.length)html+='<div>No blocked frame diagnostics were returned.</div>';
     blocks.forEach(function(b,n){
