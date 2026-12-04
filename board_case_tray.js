@@ -122,16 +122,21 @@ function caseObjectBlock(d,p,identityBlocked){
   });
 }
 function objectGateStopHTML(d,p){
-  var t=d&&d.three_answers||{},i=t.identity||{},confidence=d&&d.confidence!=null?d.confidence:i.confidence;
   var views=(p&&Array.isArray(p.views))?p.views:[];
+  var identity=d&&d.same_board_verification||{};
+  var flagged=Array.isArray(identity.unsupported_views)?identity.unsupported_views:[];
   var diagnostics=views.map(function(view,index){
     var gate=view&&view.object_gate||{},mode=String(gate.mode||'unknown').toLowerCase();
-    if(mode==='board')return '';
-    var score=Number(gate.board_likelihood);
-    return '<li><b>Photo '+safe(view.view_number||index+1)+': '+safe(view.board||'unnamed')+'</b> — '+safe(gate.label||'Unclassified')+(Number.isFinite(score)?' (PCB evidence score '+safe(score)+')':'')+'</li>';
+    var number=view&&view.view_number||index+1;
+    var explicitlyFlagged=flagged.some(function(item){return item&&item.view===number});
+    if(mode==='board'&&!explicitlyFlagged)return '';
+    var score=gate.board_likelihood==null?NaN:Number(gate.board_likelihood);
+    var fp=view&&view.physical_fingerprint||{};
+    var hint=fp.quality==='low'?' Image quality needs review.': '';
+    return '<li><b>Photo '+safe(number)+': '+safe(view.board||'unnamed')+'</b> — '+safe(gate.label||'Unclassified')+(Number.isFinite(score)?' (PCB evidence score '+safe(score)+')':'')+safe(hint)+'</li>';
   }).filter(Boolean);
   var diagnosticHTML=diagnostics.length?'<p><b>Photos needing PCB review:</b></p><ul>'+diagnostics.join('')+'</ul>':'<p>Photo-level data does not identify a rejected view. Review the case identity and object-gate details.</p>';
-  return '<h3>🛑 ANALYSIS STOPPED — PCB NOT CONFIRMED</h3><div class="decision-box"><b>What SPIKE found:</b> '+safe(i.answer||d.board_type||'Unknown object')+(confidence!=null?' • '+safe(confidence)+'% confidence':'')+'<br>'+diagnosticHTML+'Board grading, recovery reasoning, economics, and Scrap Radar handoff were withheld.<br><br><b>Next step:</b> Each uploaded photo must visibly contain the same physical PCB. An empty laptop chassis after removal is useful disassembly context, but is not a board image for this case. Replace any no-board view with a clear component-side or back-side photo; never combine different boards.</div>';
+  return '<h3>📷 PHOTO REVIEW REQUIRED — PCB NOT CONFIRMED</h3><div class="decision-box"><b>SPIKE needs clearer evidence.</b> A screening hold does not establish that the object is not a circuit board.'+diagnosticHTML+'Board grading, recovery reasoning, economics, and Scrap Radar handoff were withheld.<br><br><b>How to help SPIKE:</b><ol><li>Keep the other useful photographs in the tray. Remove the flagged views.</li><li>Lay the same physical board on a plain, non-reflective surface. Photograph it from directly above, with the entire board and its edges visible.</li><li>Use even lighting, avoid glare, and keep the board in focus. Capture the reverse side separately if needed. Replace steep side angles with a clear top-down or moderately angled view.</li><li>Keep exactly one physical board in the frame. Use SPIKE Glass separately for small markings or component close-ups.</li></ol><b>Before retrying:</b> Check your remaining daily allowance. This screening hold does not guarantee a free retry.</div>';
 }
 function tray(){
   var b=E('caseTray');if(!b)return;
