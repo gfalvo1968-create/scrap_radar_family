@@ -318,9 +318,10 @@ async function run(){
     var duplicatePairs=duplicatePreflightPairs(p,submittedFiles.length);
     if(duplicatePairs){
       clearMissionState();
-      if(E('predictionBox'))E('predictionBox').textContent='Repeated photos: '+duplicatePairs.map(function(pair){return 'Photo '+pair[0]+' and Photo '+pair[1]}).join('; ')+'. Replace repeated photos with distinct views of the same board. No combined report was generated.';
+      var suspected=p.photo_overlap_diagnostics.duplicate_photo_basis==='near_identical_jpeg';
+      if(E('predictionBox'))E('predictionBox').textContent=(suspected?'Nearly identical photos: ':'Repeated photos: ')+duplicatePairs.map(function(pair){return 'Photo '+pair[0]+' and Photo '+pair[1]}).join('; ')+'. Replace repeated photos with distinct views of the same board. No combined report was generated.';
       if(E('economicsBox'))E('economicsBox').textContent='Withheld: duplicate photographs were rejected before analysis.';
-      E('uploadStatus').textContent='Repeated photos detected. Your daily analysis has not been used. Remove duplicate photos and retry.';
+      E('uploadStatus').textContent=(suspected?'Nearly identical photos detected. ':'Repeated photos detected. ')+'Your daily analysis has not been used. Replace the flagged views and retry.';
       try{window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:'duplicate_photos_preflight'}}))}catch(_){}
       return;
     }
