@@ -109,6 +109,18 @@ function pcbGate(d){
   var insufficient=signals.indexOf('INSUFFICIENT BOARD EVIDENCE')>=0||signals.indexOf('NOT ENOUGH EVIDENCE')>=0;
   return {confirmed:!(explicitBlock||unknownType||insufficient),type:type,grade:grade};
 }
+function caseObjectBlock(d,p,identityBlocked){
+  // An identity hold is not a verdict that the photographs are non-PCB.
+  if(!identityBlocked)return !pcbGate(d).confirmed;
+  var g=d.same_board_verification||{},views=Array.isArray(p.views)?p.views:[];
+  if(upper(g.status)==='NON_BOARD_VIEW_REQUIRES_RETAKE')return true;
+  return views.some(function(v){
+    var gate=v&&v.object_gate||{};
+    return ['component','unknown'].indexOf(String(gate.mode||'').toLowerCase())>=0||
+      gate.block_downstream===true||gate.confirmed_pcb===false||
+      ['REJECTED','BLOCKED','NON_PCB','NOT_A_PCB','UNKNOWN_OBJECT'].indexOf(upper(gate.status))>=0;
+  });
+}
 function objectGateStopHTML(d,p){
   var t=d&&d.three_answers||{},i=t.identity||{},confidence=d&&d.confidence!=null?d.confidence:i.confidence;
   var views=(p&&Array.isArray(p.views))?p.views:[];
@@ -216,7 +228,7 @@ function identityHTML(d){
     }
     return '<div class="decision-box"><h3>🔎 IDENTITY EVIDENCE NEEDED</h3><b>SPIKE stopped the case before combining evidence.</b><br>These photos do not provide enough whole-board geometry to prove that every view shows the same physical board. No multiple-board verdict is being claimed.'+reasons+next+'</div>';
   }
-  if(g.status==='OPERATOR_CONFIRMED_SAME_BOARD')return '<div class="decision-box"><b>Same board confirmed by you.</b> Automatic photo matching was uncertain. Identity confidence is limited to '+safe(g.confidence||60)+'%; review the blueprint and estimates before using them.'+reasons+'</div>';
+  if(g.status==='OPERATOR_CONFIRMED_SAME_BOARD')return '<div class="decision-box"><b>Same board confirmed by you.</b> Automatic photo matching was uncertain. Identity confidence is limited to '+safe(g.confidence||60)+'%; This statement is not independent physical identity proof.'+reasons+'</div>';
   return '<div class="lab-card"><b>🔎 Same-Board Verification:</b> '+safe(g.status||'checked')+' ('+safe(g.confidence||0)+'%)'+(g.whole_view_count!=null?'<br><b>Whole-board views:</b> '+safe(g.whole_view_count):'')+reasons+next+'</div>'
 }
 function multiBoardReportHTML(d){
@@ -315,7 +327,11 @@ async function run(){
     var confirmedPhotoCount=verifiedPhotoCount(p,submittedFiles.length);
     if(itemKind==='processor'&&(!p.combined||p.combined.status!=='component_inspection'))throw new Error('Processor mode was not confirmed by the server. Reload and retry; no board valuation is shown.');
     reportHeading(p.combined&&p.combined.status==='component_inspection');
-    var d=p.combined||{},idg=d.same_board_verification||{},identityBlocked=d.status==='case_identity_failed'||d.status==='case_identity_clarification'||idg.block_reconciliation,objectBlocked=!pcbGate(d).confirmed,blocked=identityBlocked||objectBlocked;
+    var d=p.combined||{},idg=d.same_board_verification||{},identityBlocked=d.status==='case_identity_failed'||d.status==='case_identity_clarification'||idg.block_reconciliation,objectBlocked=caseObjectBlock(d,p,identityBlocked),blocked=identityBlocked||objectBlocked;
+    if(blocked){
+      clearMissionState();
+      try{window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:'case_review_required'}}))}catch(_){}
+    }
     if(!blocked){reportPhotoUrls=submittedFiles.map(function(file){try{return URL.createObjectURL(file)}catch(_){return ''}});p.__localReportPhotos=reportPhotoUrls.slice();}
     try{window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload:p,blocked:blocked}}))}catch(_){}
     if(objectBlocked){
@@ -324,7 +340,7 @@ async function run(){
       reportHeading(d.status==='component_inspection');
       if(E('predictionBox'))E('predictionBox').innerHTML=d.status==='component_inspection'?'<h3>Processor inspection</h3><div class="type-box"><b>'+safe(d.board_type)+'</b><br>Photos inspected: '+safe(confirmedPhotoCount)+'<br>Identity basis: your item selection; see the separate lettering check below.<br>'+safe(d.recommendation)+'</div>'+processorMarkingsHTML(d)+threeAnswersHTML(d):objectGateStopHTML(d,p);
       if(E('economicsBox'))E('economicsBox').innerHTML=d.status==='component_inspection'?'<b>Processor value withheld:</b> Obtain a processor-specific buyer quote and verify its condition. Gold quantity remains unmeasured.':'<b>Economics withheld:</b> SPIKE did not confirm a circuit board.';
-      E('uploadStatus').textContent=d.status==='component_inspection'?'Processor inspection complete. Board grades, board prices, and board handoff are disabled.':'Analysis stopped: this item is not confirmed as a circuit board.';
+      E('uploadStatus').textContent=d.status==='component_inspection'?'Processor inspection complete. Board grades, board prices, and board handoff are disabled.':'Board screening needs review. A failed screening check is not proof of a non-board object.';
       try{window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:d.status==='component_inspection'?'processor_inspection':'pcb_not_confirmed'}}))}catch(_){}
     }else{
       if(typeof renderBoardData==='function'&&!blocked)renderBoardData(d);
