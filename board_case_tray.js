@@ -375,6 +375,7 @@ async function run(){
     if(p.status==='error'||p.status==='limit_reached'||p.status==='temporarily_unavailable')throw new Error(caseUploadError(r.status,p));
     var duplicatePairs=duplicatePreflightPairs(p,submittedFiles.length);
     if(duplicatePairs){
+      if(correcting)throw new Error('Correction response was not confirmed. Check your remaining allowance.');
       clearMissionState();
       var suspected=p.photo_overlap_diagnostics.duplicate_photo_basis==='near_identical_jpeg';
       if(E('predictionBox'))E('predictionBox').textContent=(suspected?'Nearly identical photos: ':'Repeated photos: ')+duplicatePairs.map(function(pair){return 'Photo '+pair[0]+' and Photo '+pair[1]}).join('; ')+'. Replace repeated photos with distinct views of the same board. No combined report was generated.';
@@ -385,7 +386,7 @@ async function run(){
     }
     var confirmedPhotoCount=verifiedPhotoCount(p,submittedFiles.length);
     var offer=!correcting&&correctionContext()?correctionOffer(p,submittedFiles,Date.now()):null;
-    var correctionUsed=!!(correcting&&p.correction&&p.correction.status==='used');
+    var correctionUsed=!!(correcting&&p.correction&&p.correction.status==='used'&&p.free_usage&&p.free_usage.reason==='correction_redeemed'&&p.free_usage.used_today===1&&p.free_usage.remaining===0);
     if(p.correction)delete p.correction;
     if(correcting&&!correctionUsed)throw new Error('The server did not confirm correction use. No report was accepted.');
     if(offer){caseCorrection=offer;tray()}
@@ -422,7 +423,10 @@ async function run(){
       var mr=d.multi_board_material_report||{};
       E('uploadStatus').textContent=identityBlocked?(identityBlockKind(idg)==='multiple'?(mr.status==='SEPARATE_REPORTS_READY'?'Case split: '+safe(mr.board_count)+' separate board reports ready. No identities or values were combined.':'Case stopped: evidence of separate boards in a frame or across views. Review the flagged photos.'):'Case paused: same-board identity is uncertain. No combined grade or economics was issued. Check your remaining allowance before starting another analysis.'):(idg.status==='OPERATOR_CONFIRMED_SAME_BOARD'?'User-confirmed same board. Analysis complete with limited identity confidence.':'Board identity checked. Three-answer board case complete.');
     }
-    if(offer)E('uploadStatus').textContent='One correction authorized. Replace only the flagged photographs and submit before expiration.';
+    if(offer){
+      E('uploadStatus').textContent='One correction authorized. Replace only the flagged photographs and submit before expiration.';
+      if(E('predictionBox'))E('predictionBox').innerHTML+='<p><b>Correction authorized:</b> Keep the retained photos and replace the flagged views. Submit the one-time correction before the displayed expiration.</p>';
+    }
     if(correctionUsed)E('uploadStatus').textContent+=' Correction used; no second daily allowance charged.';
   }catch(e){
     // On an ambiguous network failure do not promise a still-valid receipt.
