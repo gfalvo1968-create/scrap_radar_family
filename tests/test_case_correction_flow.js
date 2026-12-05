@@ -14,7 +14,7 @@ const s={caseCorrection:null,caseFiles:files.slice(),caseRunPending:false,E:id=>
  safe:v=>String(v??''),upper:v=>String(v??'').toUpperCase(),num:()=>null,
  correctionContext:()=>true,clearMissionState:()=>{},reportHeading:()=>{},
  tray:()=>{},API:'https://boardsensestaging-staging.up.railway.app',HANDOFF_KEY:'handoff',
- localStorage:{removeItem:()=>{}},window:{dispatchEvent:e=>events.push(e)},
+ localStorage:{removeItem:()=>{}},window:{dispatchEvent:e=>events.push(e),addEventListener:()=>{}},
  CustomEvent:function(type,opts){this.type=type;this.detail=opts&&opts.detail},
  FormData:class{constructor(){this.fields=[]}append(k,v){this.fields.push([k,v])}},
  fetch:async(url,opts)=>{requests.push({url,opts});if(response instanceof Error)throw response;return {ok:response.status===200,status:response.status,json:async()=>JSON.parse(JSON.stringify(response.body))}},
