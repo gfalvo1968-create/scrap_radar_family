@@ -10,7 +10,7 @@ const els={uploadStatus:{},predictionBox:{},economicsBox:{},analyzeCaseBtn:{},co
 const files=Array.from({length:6},(_,i)=>({name:'photo'+i+'.jpg'}));
 const receipt='a'.repeat(43),events=[],requests=[];
 let response;
-const s={caseCorrection:null,caseFiles:files.slice(),caseRunPending:false,E:id=>els[id]||null,
+const s={caseCorrection:null,caseCorrectionCompleted:false,caseFiles:files.slice(),caseRunPending:false,E:id=>els[id]||null,
  safe:v=>String(v??''),upper:v=>String(v??'').toUpperCase(),num:()=>null,
  correctionContext:()=>true,clearMissionState:()=>{},reportHeading:()=>{},
  tray:()=>{},API:'https://boardsensestaging-staging.up.railway.app',HANDOFF_KEY:'handoff',
@@ -48,8 +48,13 @@ function packet(used=false){
  assert.match(els.uploadStatus.textContent,/Correction used; no second daily allowance charged/);
  assert.ok(!JSON.stringify(events).includes(receipt));
  assert.match(els.economicsBox.innerHTML,/withheld/i);
- response={status:429,body:{detail:'Daily allowance used'}};
+ assert.equal(s.caseCorrectionCompleted,true);
+ assert.equal(els.analyzeCaseBtn.disabled,true);
+ const lastReport=els.predictionBox.innerHTML,lastStatus=els.uploadStatus.textContent,requestCount=requests.length,eventCount=events.length;
  await s.run();
- assert.ok(!requests.at(-1).opts.body.fields.some(([k])=>k==='correction_receipt'));
+ assert.equal(requests.length,requestCount,'completed case cannot submit again');
+ assert.equal(events.length,eventCount,'completed report must not reset');
+ assert.equal(els.predictionBox.innerHTML,lastReport);
+ assert.equal(els.uploadStatus.textContent,lastStatus);
  console.log('Correction tray lifecycle, receipt redaction, and accounting confirmation passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
