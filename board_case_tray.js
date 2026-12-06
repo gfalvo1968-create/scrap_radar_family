@@ -183,11 +183,47 @@ function objectGateStopHTML(d,p,correctionAuthorized){
   var diagnosticHTML=diagnostics.length?'<p><b>Photos needing PCB review:</b></p><ul>'+diagnostics.join('')+'</ul>':'<p>Photo-level data does not identify a rejected view. Review the case identity and object-gate details.</p>';
   return '<h3>📷 PHOTO REVIEW REQUIRED — PCB NOT CONFIRMED</h3><div class="decision-box"><b>SPIKE needs clearer evidence.</b> A screening hold does not establish that the object is not a circuit board.'+diagnosticHTML+'Board grading, recovery reasoning, economics, and Scrap Radar handoff were withheld.<br><br><b>How to help SPIKE:</b><ol><li>Keep the other useful photographs in the tray. Remove the flagged views.</li><li>Lay the same physical board on a plain, non-reflective surface. Photograph it from directly above, with the entire board and its edges visible.</li><li>Use even lighting, avoid glare, and keep the board in focus. Capture the reverse side separately if needed. Replace steep side angles with a clear top-down or moderately angled view.</li><li>Keep exactly one physical board in the frame. Use SPIKE Glass separately for small markings or component close-ups.</li></ol>'+(correctionAuthorized?'<b>Before retrying:</b> Your one-time correction was authorized. Keep retained photographs and replace flagged views before expiration.':'<b>Before retrying:</b> Check your remaining daily allowance. This screening hold does not guarantee a free retry.')+'</div>';
 }
+// Local-only inspection. Exact File identity, never filename or server calls.
+var casePreviewUrls=new Map();
+function syncCasePreviewUrls(){
+  casePreviewUrls.forEach(function(url,file){if(caseFiles.indexOf(file)<0){URL.revokeObjectURL(url);casePreviewUrls.delete(file)}});
+}
+function casePreviewUrl(file){
+  if(!casePreviewUrls.has(file)){try{casePreviewUrls.set(file,URL.createObjectURL(file))}catch(_){return ''}}
+  return casePreviewUrls.get(file);
+}
+function closeCasePhotoViewer(){
+  var dialog=E('casePhotoViewer');if(dialog&&dialog.open)dialog.close();
+}
+function openCasePhoto(index){
+  var file=caseFiles[index];if(!file)return;
+  var url=casePreviewUrl(file);if(!url)return;
+  var dialog=E('casePhotoViewer');
+  if(!dialog){
+    dialog=document.createElement('dialog');dialog.id='casePhotoViewer';
+    dialog.style.cssText='width:min(95vw,1000px);max-height:94vh;box-sizing:border-box;background:#101510;color:#e1ffdd;border:2px solid #39ff14;border-radius:12px;padding:12px;overflow:auto';
+    dialog.innerHTML='<h2 id="casePhotoViewerTitle"></h2><p>Original photograph • local inspection only. No additional analysis or daily allowance.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-zoom="1">Fit</button><button type="button" data-zoom="2">2×</button><button type="button" data-zoom="3">3×</button><button type="button" id="closeCasePhotoViewer">Close</button></div><div id="casePhotoViewport" style="overflow:auto;max-height:67vh;margin-top:10px;background:#050505"><img id="casePhotoFull" alt="" style="display:block;width:100%;height:auto;max-height:65vh;object-fit:contain"></div>';
+    dialog.setAttribute('aria-labelledby','casePhotoViewerTitle');document.body.appendChild(dialog);
+    E('closeCasePhotoViewer').onclick=closeCasePhotoViewer;
+    Array.prototype.forEach.call(dialog.querySelectorAll('[data-zoom]'),function(btn){btn.onclick=function(){
+      var z=Number(btn.getAttribute('data-zoom')),img=E('casePhotoFull');
+      img.style.width=(z*100)+'%';img.style.maxWidth='none';img.style.maxHeight=z===1?'65vh':'none';
+      E('casePhotoViewport').scrollLeft=0;E('casePhotoViewport').scrollTop=0;
+    }});
+    dialog.addEventListener('close',function(){E('casePhotoFull').removeAttribute('src')});
+  }
+  E('casePhotoViewerTitle').textContent='Photo '+(index+1)+' of '+caseFiles.length+' • '+file.name;
+  var img=E('casePhotoFull');img.src=url;img.alt='Original photo '+(index+1)+': '+file.name;
+  img.style.width='100%';img.style.maxHeight='65vh';
+  E('casePhotoViewport').scrollLeft=0;E('casePhotoViewport').scrollTop=0;
+  if(!dialog.open)dialog.showModal();
+}
 function tray(){
   var b=E('caseTray');if(!b)return;
-  showCorrection();
+  showCorrection();syncCasePreviewUrls();
   if(!caseFiles.length){b.innerHTML='<span class="muted">Case tray empty. Add 2–6 photos of the same board.</span>';return}
-  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+caseFiles.map(function(f,i){return '<div class="blueprint-item"><span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> '+(caseCorrectionCompleted?'<b>Completed case</b>':caseCorrection&&caseCorrection.retained.indexOf(f)>=0?'<b>Retained (keep)</b>':'<button type="button" data-rm="'+i+'">'+(caseCorrection&&caseCorrection.rejected.indexOf(f)>=0?'Remove flagged photo':'Remove')+'</button>')+'</div>'}).join('');
+  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+caseFiles.map(function(f,i){return '<div class="blueprint-item"><button type="button" data-view="'+i+'" aria-label="Inspect photo '+(i+1)+'" style="display:inline-flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap"><img src="'+safe(casePreviewUrl(f))+'" alt="" style="width:88px;height:66px;object-fit:cover;border:1px solid #39ff14;border-radius:8px"><span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> 🔍 Inspect</button> '+(caseCorrectionCompleted?'<b>Completed case</b>':caseCorrection&&caseCorrection.retained.indexOf(f)>=0?'<b>Retained (keep)</b>':'<button type="button" data-rm="'+i+'">'+(caseCorrection&&caseCorrection.rejected.indexOf(f)>=0?'Remove flagged photo':'Remove')+'</button>')+'</div>'}).join('');
+  Array.prototype.forEach.call(b.querySelectorAll('[data-view]'),function(x){x.onclick=function(){openCasePhoto(Number(x.getAttribute('data-view')))}});
   Array.prototype.forEach.call(b.querySelectorAll('[data-rm]'),function(x){x.onclick=function(){if(caseRunPending||caseCorrectionCompleted)return;var i=Number(x.getAttribute('data-rm'));if(caseCorrection&&caseCorrection.retained.indexOf(caseFiles[i])>=0)return;caseFiles.splice(i,1);tray()}})
 }
 // Mirror the server upload limits for fast feedback. The server remains
@@ -475,7 +511,7 @@ function clearMissionState(){
 }
 function reset(){
   if(caseRunPending){E('uploadStatus').textContent='Wait for this analysis to finish before starting a new case.';return}
-  caseCorrectionCompleted=false;clearCorrection();caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
+  closeCasePhotoViewer();caseCorrectionCompleted=false;clearCorrection();caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
   if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
   if(E('caseItemKind'))E('caseItemKind').value='auto';
   clearMissionState();
