@@ -4,6 +4,7 @@ var caseFiles=[];
 var caseRunPending=false;
 var reportPhotoUrls=[];
 var caseCorrection=null;
+var caseCorrectionCompleted=false;
 function correctionContext(){
   // The same-origin parent is an exact staging wrapper. Referrer policy
   // can strip paths on mobile browsers; it is not an authorization token.
@@ -40,7 +41,9 @@ function clearCorrection(){caseCorrection=null;var btn=E('analyzeCaseBtn');if(bt
 function showCorrection(){
   var b=E('correctionStatus'),btn=E('analyzeCaseBtn');
   if(!b||!btn)return;
-  if(!caseCorrection){b.textContent='';btn.textContent='Verify & Analyze Board Case';return}
+  ['casePhotos','casePhoto','addCasePhotosBtn','addCasePhotoBtn','caseItemKind','sameBoardConfirmation'].forEach(function(id){var el=E(id);if(el)el.disabled=caseCorrectionCompleted});
+  if(caseCorrectionCompleted){b.textContent='Correction completed. Your daily allowance remains used. This is your completed case report; select Start New Board only when you are finished reviewing it.';btn.textContent='Correction Completed';btn.disabled=true;return}
+  if(!caseCorrection){b.textContent='';btn.textContent='Verify & Analyze Board Case';btn.disabled=caseRunPending;return}
   if(caseCorrection.expires<=Date.now()){b.textContent='Correction window expired. No additional daily allowance is available for this case.';btn.textContent='Correction expired';return}
   b.textContent='One correction authorized. Replace original photo '+caseCorrection.flagged.join(' and ')+'; keep every marked retained photo. Expires '+new Date(caseCorrection.expires).toLocaleTimeString()+'. No additional daily allowance for a valid correction. Keep this page open.';
   btn.textContent='Submit One-Time Correction';
@@ -184,8 +187,8 @@ function tray(){
   var b=E('caseTray');if(!b)return;
   showCorrection();
   if(!caseFiles.length){b.innerHTML='<span class="muted">Case tray empty. Add 2–6 photos of the same board.</span>';return}
-  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+caseFiles.map(function(f,i){return '<div class="blueprint-item"><span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> '+(caseCorrection&&caseCorrection.retained.indexOf(f)>=0?'<b>Retained (keep)</b>':'<button type="button" data-rm="'+i+'">'+(caseCorrection&&caseCorrection.rejected.indexOf(f)>=0?'Remove flagged photo':'Remove')+'</button>')+'</div>'}).join('');
-  Array.prototype.forEach.call(b.querySelectorAll('[data-rm]'),function(x){x.onclick=function(){if(caseRunPending)return;var i=Number(x.getAttribute('data-rm'));if(caseCorrection&&caseCorrection.retained.indexOf(caseFiles[i])>=0)return;caseFiles.splice(i,1);tray()}})
+  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+caseFiles.map(function(f,i){return '<div class="blueprint-item"><span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> '+(caseCorrectionCompleted?'<b>Completed case</b>':caseCorrection&&caseCorrection.retained.indexOf(f)>=0?'<b>Retained (keep)</b>':'<button type="button" data-rm="'+i+'">'+(caseCorrection&&caseCorrection.rejected.indexOf(f)>=0?'Remove flagged photo':'Remove')+'</button>')+'</div>'}).join('');
+  Array.prototype.forEach.call(b.querySelectorAll('[data-rm]'),function(x){x.onclick=function(){if(caseRunPending||caseCorrectionCompleted)return;var i=Number(x.getAttribute('data-rm'));if(caseCorrection&&caseCorrection.retained.indexOf(caseFiles[i])>=0)return;caseFiles.splice(i,1);tray()}})
 }
 // Mirror the server upload limits for fast feedback. The server remains
 // authoritative and checks actual decoded image contents, not just the name.
@@ -199,7 +202,7 @@ function caseFileError(file){
   return '';
 }
 function addFiles(files){
-  if(caseRunPending)return;
+  if(caseRunPending||caseCorrectionCompleted)return;
   var incoming=Array.prototype.slice.call(files||[]),room=(caseCorrection?caseCorrection.count:6)-caseFiles.length;if(!incoming.length)return;
   if(room<=0){E('uploadStatus').textContent='Case tray already has 6 photos.';return}
   var accepted=[],warnings=[],skipped=0;
@@ -343,7 +346,7 @@ function caseUploadError(status,payload){
   return supplied||'Case request failed (HTTP '+status+'). No verified report was produced.';
 }
 async function run(){
-  if(caseRunPending)return;
+  if(caseRunPending||caseCorrectionCompleted)return;
   var correcting=caseCorrection;
   if(correcting){
     if(!correctionContext()||!correctionReady(correcting,caseFiles,Date.now())){
@@ -437,7 +440,11 @@ async function run(){
       if(cs)cs.textContent='Server offered a correction, but the browser could not accept it ('+
         (inReviewContext?'response validation':'staging context')+'). Do not submit another analysis.';
     }
-    if(correctionUsed)E('uploadStatus').textContent+=' Correction used; no second daily allowance charged.';
+    if(correctionUsed){
+      caseCorrectionCompleted=true;
+      E('uploadStatus').textContent+=' Correction used; no second daily allowance charged.';
+      tray();
+    }
   }catch(e){
     // On an ambiguous network failure do not promise a still-valid receipt.
     // Explicit validation rejection keeps the local receipt for correction.
@@ -445,7 +452,7 @@ async function run(){
     try{localStorage.removeItem(HANDOFF_KEY);window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:'case_analysis_failed'}}))}catch(_){}
     if(E('predictionBox'))E('predictionBox').textContent='No verified combined report: '+e.message;
     ['recoveryBox','reasoningBox','lessonBox','blueprintBox','labBox','economicsBox'].forEach(function(id){if(E(id))E(id).textContent='Withheld: this case did not produce a verified combined report.'});
-    E('uploadStatus').textContent='Case analysis failed: '+e.message}finally{caseRunPending=false;btn.disabled=false}
+    E('uploadStatus').textContent='Case analysis failed: '+e.message}finally{caseRunPending=false;btn.disabled=caseCorrectionCompleted}
 }
 function clearMissionState(){
   reportHeading(false);
@@ -468,7 +475,7 @@ function clearMissionState(){
 }
 function reset(){
   if(caseRunPending){E('uploadStatus').textContent='Wait for this analysis to finish before starting a new case.';return}
-  clearCorrection();caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
+  caseCorrectionCompleted=false;clearCorrection();caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
   if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
   if(E('caseItemKind'))E('caseItemKind').value='auto';
   clearMissionState();
@@ -483,7 +490,7 @@ function install(){
   s.innerHTML='<h2>📷 SPIKE Multi-Photo Board Case</h2><p><b>One physical board, several views.</b> SPIKE verifies case identity first, then gives three separate answers: identity, recovery, and economics.</p><div class="side-box"><b>Fast batch:</b> Select 2–6 saved photos together.<br><input type="file" id="casePhotos" accept="image/*" multiple><button type="button" id="addCasePhotosBtn">＋ Add Selected Photos</button><br><br><b>Single-photo fallback:</b><br><input type="file" id="casePhoto" accept="image/*"><button type="button" id="addCasePhotoBtn">＋ Add One Photo</button><div id="caseTray" style="margin-top:12px"></div></div><p><label><input type="checkbox" id="sameBoardConfirmation"> I confirm every photo shows the same physical board (front, back, or close-up).</label><br><small>This records your statement only. It cannot independently verify physical identity or authorize a combined grade.</small></p><div class="scan-actions"><button type="button" id="analyzeCaseBtn">Verify & Analyze Board Case</button><button type="button" id="resetCaseBtn">Start New Board</button></div><p id="correctionStatus" role="status" aria-live="polite"></p><p id="uploadStatus">Ready. Add 2–6 photos of one board.</p>';
   var choice=document.createElement('p');choice.innerHTML='<label>Item being inspected <select id="caseItemKind"><option value="auto">Whole board / automatic detection</option><option value="processor">Loose processor / CPU (I identified it)</option></select></label><br><small>Use processor mode for opened or damaged CPU packages. This records your identification and withholds board pricing.</small>';s.insertBefore(choice,E('casePhotos').closest('.side-box'));
   E('addCasePhotosBtn').onclick=addBatch;E('addCasePhotoBtn').onclick=addSingle;E('analyzeCaseBtn').onclick=run;E('resetCaseBtn').onclick=reset;tray();
-  var v=document.querySelector('.version-stamp');if(v)v.textContent='Harbor Rich Dashboard • SPIKE Case Tray v1.3 • Correction Review'
+  var v=document.querySelector('.version-stamp');if(v)v.textContent='Harbor Rich Dashboard • SPIKE Case Tray v1.4 • Correction Review'
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
