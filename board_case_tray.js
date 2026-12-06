@@ -5,10 +5,12 @@ var caseRunPending=false;
 var reportPhotoUrls=[];
 var caseCorrection=null;
 function correctionContext(){
+  // The same-origin parent is an exact staging wrapper. Referrer policy
+  // can strip paths on mobile browsers; it is not an authorization token.
   try{
-    var ref=new URL(document.referrer);
     return window.parent!==window&&window.location.origin==='https://spike-srf-staging.vercel.app'&&
-      ref.origin===window.location.origin&&ref.pathname==='/board_sense_stageing.html'&&
+      window.parent.location.origin===window.location.origin&&
+      window.parent.location.pathname==='/board_sense_stageing.html'&&
       API==='https://boardsensestaging-staging.up.railway.app';
   }catch(_){return false}
 }
@@ -385,7 +387,9 @@ async function run(){
       return;
     }
     var confirmedPhotoCount=verifiedPhotoCount(p,submittedFiles.length);
-    var offer=!correcting&&correctionContext()?correctionOffer(p,submittedFiles,Date.now()):null;
+    var serverOffered=!!(p.correction&&p.correction.status==='available');
+    var inReviewContext=correctionContext();
+    var offer=!correcting&&inReviewContext?correctionOffer(p,submittedFiles,Date.now()):null;
     var correctionUsed=!!(correcting&&p.correction&&p.correction.status==='used'&&p.free_usage&&p.free_usage.reason==='correction_redeemed'&&p.free_usage.used_today===1&&p.free_usage.remaining===0);
     if(p.correction)delete p.correction;
     if(correcting&&!correctionUsed)throw new Error('The server did not confirm correction use. No report was accepted.');
@@ -426,6 +430,12 @@ async function run(){
     if(offer){
       E('uploadStatus').textContent='One correction authorized. Replace only the flagged photographs and submit before expiration.';
       if(E('predictionBox'))E('predictionBox').innerHTML+='<p><b>Correction authorized:</b> Keep the retained photos and replace the flagged views. Submit the one-time correction before the displayed expiration.</p>';
+    }
+    if(serverOffered&&!offer&&!correcting){
+      // Diagnostic only: do not log, display, copy or persist the receipt.
+      var cs=E('correctionStatus');
+      if(cs)cs.textContent='Server offered a correction, but the browser could not accept it ('+
+        (inReviewContext?'response validation':'staging context')+'). Do not submit another analysis.';
     }
     if(correctionUsed)E('uploadStatus').textContent+=' Correction used; no second daily allowance charged.';
   }catch(e){
@@ -473,7 +483,7 @@ function install(){
   s.innerHTML='<h2>📷 SPIKE Multi-Photo Board Case</h2><p><b>One physical board, several views.</b> SPIKE verifies case identity first, then gives three separate answers: identity, recovery, and economics.</p><div class="side-box"><b>Fast batch:</b> Select 2–6 saved photos together.<br><input type="file" id="casePhotos" accept="image/*" multiple><button type="button" id="addCasePhotosBtn">＋ Add Selected Photos</button><br><br><b>Single-photo fallback:</b><br><input type="file" id="casePhoto" accept="image/*"><button type="button" id="addCasePhotoBtn">＋ Add One Photo</button><div id="caseTray" style="margin-top:12px"></div></div><p><label><input type="checkbox" id="sameBoardConfirmation"> I confirm every photo shows the same physical board (front, back, or close-up).</label><br><small>This records your statement only. It cannot independently verify physical identity or authorize a combined grade.</small></p><div class="scan-actions"><button type="button" id="analyzeCaseBtn">Verify & Analyze Board Case</button><button type="button" id="resetCaseBtn">Start New Board</button></div><p id="correctionStatus" role="status" aria-live="polite"></p><p id="uploadStatus">Ready. Add 2–6 photos of one board.</p>';
   var choice=document.createElement('p');choice.innerHTML='<label>Item being inspected <select id="caseItemKind"><option value="auto">Whole board / automatic detection</option><option value="processor">Loose processor / CPU (I identified it)</option></select></label><br><small>Use processor mode for opened or damaged CPU packages. This records your identification and withholds board pricing.</small>';s.insertBefore(choice,E('casePhotos').closest('.side-box'));
   E('addCasePhotosBtn').onclick=addBatch;E('addCasePhotoBtn').onclick=addSingle;E('analyzeCaseBtn').onclick=run;E('resetCaseBtn').onclick=reset;tray();
-  var v=document.querySelector('.version-stamp');if(v)v.textContent='Harbor Rich Dashboard • SPIKE Case Tray v1.2 • Stop Merge / Keep Investigating'
+  var v=document.querySelector('.version-stamp');if(v)v.textContent='Harbor Rich Dashboard • SPIKE Case Tray v1.3 • Correction Review'
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
