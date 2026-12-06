@@ -36,3 +36,18 @@ for(const mutate of [
 assert.equal(s.correctionOffer(packet,files.slice(0,5).concat(files[0]),now),null);
 assert.ok(source.indexOf('delete p.correction')<source.indexOf("new CustomEvent('boardSenseCaseReport'"));
 console.log('Correction offer and retained photo binding regression passed');
+
+const contextStart=source.indexOf('function correctionContext(');
+const contextEnd=source.indexOf('function correctionOffer(',contextStart);
+const origin='https://spike-srf-staging.vercel.app';
+const parent={location:{origin,pathname:'/board_sense_stageing.html'}};
+const w={location:{origin},parent};
+const context={window:w,document:{referrer:''},API:'https://boardsensestaging-staging.up.railway.app'};
+vm.runInNewContext(source.slice(contextStart,contextEnd),context);
+assert.equal(context.correctionContext(),true,'stripped referrer must not block exact same-origin staging parent');
+parent.location.pathname='/board_sense_case.html';
+assert.equal(context.correctionContext(),false,'ordinary wrapper cannot accept staging receipts');
+parent.location.pathname='/board_sense_stageing.html';
+context.API='https://boardsense.scrapradarfamily.com';
+assert.equal(context.correctionContext(),false,'production API is never accepted');
+console.log('Exact parent staging context regression passed');
