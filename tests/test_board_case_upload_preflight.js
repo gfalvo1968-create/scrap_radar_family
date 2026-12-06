@@ -11,6 +11,8 @@ assert.ok(start >= 0 && end > start, 'Upload preflight functions should exist');
 const status = { textContent: '' };
 const sandbox = {
   caseFiles: [],
+  caseCorrection: null,
+  caseCorrectionCompleted: false,
   caseRunPending: false,
   E: id => id === 'uploadStatus' ? status : null,
   tray: () => {},
@@ -40,4 +42,9 @@ sandbox.caseRunPending = true;
 sandbox.addFiles([file('other.jpg', 500)]);
 assert.equal(sandbox.caseFiles.length, 6, 'upload disabled while scanning');
 
+sandbox.caseRunPending = false;
+sandbox.caseFiles = [file('retained1.jpg',500),file('retained2.jpg',500)];
+sandbox.caseCorrection = {count:3};
+sandbox.addFiles([file('replacement.jpg',500),file('extra.jpg',500)]);
+assert.equal(sandbox.caseFiles.length,3,'correction cannot increase original view count');
 console.log('Case upload preflight regression passed');

@@ -23,7 +23,7 @@ const runStart=source.indexOf('async function run(){'),runEnd=source.indexOf('fu
 assert.ok(runStart>=0&&runEnd>runStart);
 const elements={analyzeCaseBtn:{disabled:false},uploadStatus:{},predictionBox:{},economicsBox:{}};
 const events=[];let cleared=0;
-Object.assign(s,{caseRunPending:false,caseFiles:[{}, {}, {}],E:id=>elements[id]||null,
+Object.assign(s,{caseRunPending:false,caseCorrection:null,caseCorrectionCompleted:false,caseFiles:[{}, {}, {}],E:id=>elements[id]||null,
   window:{dispatchEvent:e=>events.push(e)},CustomEvent:function(name,opts){this.type=name;this.detail=opts&&opts.detail},
   FormData:class{append(){}},num:()=>null,API:'https://example.invalid',
   fetch:async()=>({ok:true,status:200,json:async()=>packet}),
