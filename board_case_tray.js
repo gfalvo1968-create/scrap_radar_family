@@ -185,8 +185,48 @@ function objectGateStopHTML(d,p,correctionAuthorized){
 }
 // Local-only inspection. Exact File identity, never filename or server calls.
 var casePreviewUrls=new Map();
+var caseMaterialBlueprints=new Map();
+var materialSymbols=['Au','Ag','Cu','Pd','Pt'];
+function materialBlueprint(view){
+  var b=view&&view.board_blueprint,g=view&&view.object_gate,s=b&&b.coordinate_space;
+  if(!g||g.mode!=='board'||!b||b.available!==true||!b.frame_identity_gate||b.frame_identity_gate.block_analysis!==false||
+    !s||s.kind!=='source_image_pixels'||![s.width,s.height,s.preview_width,s.preview_height].every(function(n){return Number.isInteger(n)&&n>0&&n<=32768})||
+    s.preview_width>1200||s.preview_height>1200||Math.abs(s.preview_width/s.width-s.preview_height/s.height)>0.01||
+    typeof b.image_url!=='string'||b.image_url.length>6000000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image_url)||
+    !Array.isArray(b.component_index)||b.component_index.length>250)return null;
+  return b;
+}
+function materialRegions(b,symbol){
+  if(!b||materialSymbols.indexOf(symbol)<0)return [];
+  var s=b.coordinate_space,allowed={Au:['Gold finger / edge contact'],Ag:[],Cu:['Copper-wound magnetic candidate'],Pd:[],Pt:[]};
+  return b.component_index.filter(function(r){
+    var box=r&&r.box;
+    return r&&allowed[symbol].indexOf(r.detector_label)>=0&&box&&
+      [box.x,box.y,box.w,box.h].every(Number.isInteger)&&box.x>=0&&box.y>=0&&box.w>0&&box.h>0&&box.x+box.w<=s.width&&box.y+box.h<=s.height;
+  });
+}
+function setCaseMaterialBlueprints(p,files){
+  caseMaterialBlueprints.clear();
+  if(!p||!Array.isArray(p.views)||p.views.length!==files.length)return;
+  p.views.forEach(function(v,i){if(v&&v.view_number===i+1){var b=materialBlueprint(v);if(b)caseMaterialBlueprints.set(files[i],b)}});
+}
+function drawCaseMaterial(file,symbol){
+  var raw=E('casePhotoFull'),svg=E('casePhotoMaterial'),note=E('caseMaterialNote'),b=caseMaterialBlueprints.get(file);
+  svg.replaceChildren();svg.hidden=true;svg.style.display='none';raw.hidden=false;raw.style.display='block';
+  if(symbol==='original'){note.textContent='Original photograph. Choose a material layer to inspect detector-supported candidates.';return}
+  if(!b){note.textContent='No validated per-photo blueprint is available. Material locations remain unknown.';return}
+  var s=b.coordinate_space,ns='http://www.w3.org/2000/svg';
+  function node(tag,attrs){var el=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){el.setAttribute(k,String(attrs[k]))});return el}
+  svg.setAttribute('viewBox','0 0 '+s.width+' '+s.height);
+  svg.appendChild(node('image',{href:b.image_url,x:0,y:0,width:s.width,height:s.height,preserveAspectRatio:'none'}));
+  var regions=materialRegions(b,symbol),size=Math.max(18,Math.min(s.width,s.height)*0.05),color=symbol==='Au'?'#ffd54a':symbol==='Cu'?'#f5a16a':'#eeeeee';
+  regions.forEach(function(r){var a=r.box,x=Math.min(s.width-size,Math.max(size,a.x+a.w/2)),y=Math.min(s.height-size,Math.max(size,a.y+a.h/2));svg.appendChild(node('rect',{x:a.x,y:a.y,width:a.w,height:a.h,fill:'none',stroke:color,'stroke-width':Math.max(2,size/10)}));svg.appendChild(node('circle',{cx:x,cy:y,r:size,fill:'#111111',stroke:color,'stroke-width':Math.max(2,size/10)}));var t=node('text',{x:x,y:y+size*0.32,'font-size':size,'font-weight':'bold','text-anchor':'middle',fill:color});t.textContent=symbol;svg.appendChild(t)});
+  raw.hidden=true;raw.style.display='none';svg.hidden=false;svg.style.display='block';
+  note.textContent=regions.length?regions.length+' '+symbol+' candidate region(s) in this photo. Possible material only; composition, grams and payout are unverified.': 'No detector-supported '+symbol+' locations in this view. Presence remains unknown, not absent.';
+}
+
 function syncCasePreviewUrls(){
-  casePreviewUrls.forEach(function(url,file){if(caseFiles.indexOf(file)<0){URL.revokeObjectURL(url);casePreviewUrls.delete(file)}});
+  casePreviewUrls.forEach(function(url,file){if(caseFiles.indexOf(file)<0){URL.revokeObjectURL(url);casePreviewUrls.delete(file);caseMaterialBlueprints.delete(file)}});
 }
 function casePreviewUrl(file){
   if(!casePreviewUrls.has(file)){try{casePreviewUrls.set(file,URL.createObjectURL(file))}catch(_){return ''}}
@@ -202,19 +242,21 @@ function openCasePhoto(index){
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='casePhotoViewer';
     dialog.style.cssText='width:min(95vw,1000px);max-height:94vh;box-sizing:border-box;background:#101510;color:#e1ffdd;border:2px solid #39ff14;border-radius:12px;padding:12px;overflow:auto';
-    dialog.innerHTML='<h2 id="casePhotoViewerTitle"></h2><p>Original photograph • local inspection only. No additional analysis or daily allowance.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-zoom="1">Fit</button><button type="button" data-zoom="2">2×</button><button type="button" data-zoom="3">3×</button><button type="button" id="closeCasePhotoViewer">Close</button></div><div id="casePhotoViewport" style="overflow:auto;max-height:67vh;margin-top:10px;background:#050505"><img id="casePhotoFull" alt="" style="display:block;width:100%;height:auto;max-height:65vh;object-fit:contain"></div>';
+    dialog.innerHTML='<h2 id="casePhotoViewerTitle"></h2><p>Original photograph • local inspection only. No additional analysis or daily allowance.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-zoom="1">Fit</button><button type="button" data-zoom="2">2×</button><button type="button" data-zoom="3">3×</button><button type="button" id="closeCasePhotoViewer">Close</button></div><p><label>Material layer <select id="caseMaterialLayer"><option value="original">Original photo</option><option>Au</option><option>Ag</option><option>Cu</option><option>Pd</option><option>Pt</option></select></label></p><p id="caseMaterialNote" role="status"></p><div id="casePhotoViewport" style="overflow:auto;max-height:67vh;margin-top:10px;background:#050505"><img id="casePhotoFull" alt="" style="display:block;width:100%;height:auto;max-height:65vh;object-fit:contain"><svg id="casePhotoMaterial" xmlns="http://www.w3.org/2000/svg" style="display:none;width:100%;height:auto" role="img" aria-label="Candidate material blueprint"></svg></div>';
     dialog.setAttribute('aria-labelledby','casePhotoViewerTitle');document.body.appendChild(dialog);
     E('closeCasePhotoViewer').onclick=closeCasePhotoViewer;
     Array.prototype.forEach.call(dialog.querySelectorAll('[data-zoom]'),function(btn){btn.onclick=function(){
       var z=Number(btn.getAttribute('data-zoom')),img=E('casePhotoFull');
-      img.style.width=(z*100)+'%';img.style.maxWidth='none';img.style.maxHeight=z===1?'65vh':'none';
+      img.style.width=(z*100)+'%';img.style.maxWidth='none';img.style.maxHeight=z===1?'65vh':'none';E('casePhotoMaterial').style.width=(z*100)+'%';
       E('casePhotoViewport').scrollLeft=0;E('casePhotoViewport').scrollTop=0;
     }});
-    dialog.addEventListener('close',function(){E('casePhotoFull').removeAttribute('src')});
+    dialog.addEventListener('close',function(){E('casePhotoFull').removeAttribute('src');E('casePhotoMaterial').replaceChildren()});
   }
   E('casePhotoViewerTitle').textContent='Photo '+(index+1)+' of '+caseFiles.length+' • '+file.name;
   var img=E('casePhotoFull');img.src=url;img.alt='Original photo '+(index+1)+': '+file.name;
   img.style.width='100%';img.style.maxHeight='65vh';
+  E('casePhotoMaterial').style.width='100%';E('caseMaterialLayer').value='original';
+  E('caseMaterialLayer').onchange=function(){drawCaseMaterial(file,this.value)};drawCaseMaterial(file,'original');
   E('casePhotoViewport').scrollLeft=0;E('casePhotoViewport').scrollTop=0;
   if(!dialog.open)dialog.showModal();
 }
@@ -394,7 +436,7 @@ async function run(){
   }
   if(caseFiles.length<2){E('uploadStatus').textContent='Add at least 2 photos of the same board before analysis.';return}
   try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
-  var submittedFiles=caseFiles.slice();caseRunPending=true;
+  caseMaterialBlueprints.clear();var submittedFiles=caseFiles.slice();caseRunPending=true;
   var btn=E('analyzeCaseBtn');btn.disabled=true;E('uploadStatus').textContent='SPIKE is verifying board identity before reconciling '+caseFiles.length+' views...';
   try{
     var fd=new FormData();submittedFiles.forEach(function(f){fd.append('files',f)});
@@ -476,6 +518,7 @@ async function run(){
       if(cs)cs.textContent='Server offered a correction, but the browser could not accept it ('+
         (inReviewContext?'response validation':'staging context')+'). Do not submit another analysis.';
     }
+    setCaseMaterialBlueprints(p,submittedFiles);
     if(correctionUsed){
       caseCorrectionCompleted=true;
       E('uploadStatus').textContent+=' Correction used; no second daily allowance charged.';
@@ -511,7 +554,7 @@ function clearMissionState(){
 }
 function reset(){
   if(caseRunPending){E('uploadStatus').textContent='Wait for this analysis to finish before starting a new case.';return}
-  closeCasePhotoViewer();caseCorrectionCompleted=false;clearCorrection();caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
+  closeCasePhotoViewer();caseMaterialBlueprints.clear();caseCorrectionCompleted=false;clearCorrection();caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
   if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
   if(E('caseItemKind'))E('caseItemKind').value='auto';
   clearMissionState();
