@@ -56,5 +56,18 @@ function packet(used=false){
  assert.equal(events.length,eventCount,'completed report must not reset');
  assert.equal(els.predictionBox.innerHTML,lastReport);
  assert.equal(els.uploadStatus.textContent,lastStatus);
+ const removed=[],created=[];
+ s.URL={createObjectURL:file=>{created.push(file);return 'blob:local-'+created.length},revokeObjectURL:url=>removed.push(url)};
+ const first={name:'same.jpg'},second={name:'same.jpg'};
+ s.caseFiles=[first,second];
+ assert.equal(s.casePreviewUrl(first),'blob:local-1');
+ assert.equal(s.casePreviewUrl(second),'blob:local-2','same filename must not select wrong photo');
+ assert.equal(s.casePreviewUrl(first),'blob:local-1','reuse existing local URL');
+ s.caseFiles=[second];s.syncCasePreviewUrls();
+ assert.deepEqual(removed,['blob:local-1']);
+ s.caseFiles=[];s.syncCasePreviewUrls();
+ assert.deepEqual(removed,['blob:local-1','blob:local-2']);
+ assert.equal(requests.length,requestCount,'photo preview uses no analysis calls');
+ console.log('Individual photo URL identity and cleanup passed');
  console.log('Correction tray lifecycle, receipt redaction, and accounting confirmation passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
