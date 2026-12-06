@@ -12,6 +12,7 @@ const status = { textContent: '' };
 const sandbox = {
   caseFiles: [],
   caseCorrection: null,
+  caseCorrectionCompleted: false,
   caseRunPending: false,
   E: id => id === 'uploadStatus' ? status : null,
   tray: () => {},
