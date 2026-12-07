@@ -26,6 +26,9 @@ function markingSummary(data){
  var h='<div class="spike-pair-summary"><b>Chip marking investigation • Photo 2</b>';
  if(!m||m.status==='unavailable')return h+'<p>Marking reader unavailable or no close-up evidence returned. Exact part remains unresolved.</p></div>';
  var lines=Array.isArray(m.observed_lines)?m.observed_lines.slice(0,12):[],codes=Array.isArray(m.possible_device_or_lot_codes)?m.possible_device_or_lot_codes.slice(0,20):[];
+ var names=Array.isArray(m.manufacturer_text_candidates)?m.manufacturer_text_candidates.slice(0,12):[];
+ var readability=m.marking_readability==='insufficient'?'Insufficient for identification':m.marking_readability==='text_candidates'?'Text candidates available; verification required':'Not separately assessed';
+ h+='<p><b>Marking readability:</b> '+esc(readability)+'</p><p>Manufacturer text candidates: '+esc(names.join(', ')||'None reported')+'</p>';
  h+='<p>Observed text candidates (may contain reading errors): '+esc(lines.join(' / ')||'None readable')+'</p><p>Possible device or lot codes: '+esc(codes.join(', ')||'None')+'</p><p>'+esc(m.next_step||'Verify markings against manufacturer documentation.')+'</p>';
  return h+'<small>Manufacturer, exact part, composition and value are not verified by this reading.</small></div>';
 }
