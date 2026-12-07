@@ -29,3 +29,13 @@ assert.equal(img.blueprintImageSource('data:image/svg+xml;base64,AAAA'),'');
 assert.equal(img.blueprintImageSource('//other.invalid/test'),'');
 assert.match(img.blueprintImageSource('/Blueprints/board.jpg'),/^https:\/\/example\.invalid\/Blueprints\/board\.jpg\?t=/);
 console.log('Inline blueprint and unresolved chip evidence checks passed');
+
+const weakRead={views:[{spike_role:'closeup',ic_marking_inspection:{status:'unresolved',marking_readability:'insufficient',observed_lines:['OF fe / j / 3 BE i']}}]};
+assert.match(s.markingSummary(weakRead),/Insufficient for identification/);
+const maker={views:[{spike_role:'closeup',ic_marking_inspection:{status:'candidates',marking_readability:'text_candidates',manufacturer_text_candidates:['AMD','<script>']}}]};
+assert.match(s.markingSummary(maker),/AMD/);assert.match(s.markingSummary(maker),/verification required/);assert.doesNotMatch(s.markingSummary(maker),/<script>/);
+img.esc=s.esc;
+const leads=img.renderPackageLeads({package_inspection_leads:[{marker:'P1',inspection_only:true,geometry_guard:'Hidden connections possible'},{marker:'P2',inspection_only:false},{marker:'<script>',inspection_only:true}]});
+assert.match(leads,/P1/);assert.match(leads,/not verified ICs/);assert.doesNotMatch(leads,/P2|<script>/);
+assert.equal(img.renderPackageLeads({}), '');
+console.log('Separate package markers and marking readability passed');
