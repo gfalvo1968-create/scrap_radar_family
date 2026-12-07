@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','board_spike_dual.js'),'utf8');
+const start=source.indexOf('function chipMission()'),end=source.indexOf('function pairSummary(data)',start);
+assert.ok(start>=0&&end>start);
+const escStart=source.indexOf('function esc(v)'),escEnd=source.indexOf('function readTarget()',escStart);
+const s={};vm.runInNewContext(source.slice(escStart,escEnd)+source.slice(start,end),s);
+assert.equal(s.chipMission().sourceId,'semiconductor');
+assert.match(s.chipMission().watch,/Do not infer/);
+const data={selected_role:'context',views:[{spike_role:'context',ic_marking_inspection:{observed_lines:['WRONG VIEW']}},{spike_role:'closeup',ic_marking_inspection:{status:'candidates',observed_lines:['AMD','<script>'],possible_device_or_lot_codes:['ABC123']}}]};
+const html=s.markingSummary(data);
+assert.match(html,/AMD/);assert.match(html,/ABC123/);
+assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/WRONG VIEW|<script>/);
+assert.match(html,/not verified/);assert.match(s.markingSummary({views:[]}),/unavailable/);
+assert.match(source,/chipMode&&!second/);assert.match(source,/chipMode\?chipMission\(\):readTarget\(\)/);
+console.log('Chip mission and close-up marking evidence guards passed');
