@@ -72,6 +72,13 @@ function packet(used=false){
  const view={view_number:1,object_gate:{mode:'board'},board_blueprint:blueprint};
  assert.ok(s.materialBlueprint(view));
  assert.equal(s.materialRegions(blueprint,'Au').length,1);
+ assert.equal(s.goldInspectionLeads(blueprint).length,1,'generic IC is an inspection lead, not detected gold');
+ const contact={number:7,detector_label:'Motherboard slot / socket bank',box:{x:30,y:40,w:100,h:80}};
+ const teaching={...blueprint,component_index:blueprint.component_index.concat([contact,{...contact,box:{x:1800,y:0,w:10,h:10}},{...contact,detector_label:'Capacitor-like round component'}])};
+ assert.equal(s.goldInspectionLeads(teaching).length,2,'eligible leads only; reject invalid geometry and unrelated parts');
+ assert.equal(s.materialRegions(teaching,'Au').length,1,'inspection leads never become gold cues');
+ assert.match(s.goldInspectionLeads(teaching)[1].reason,/Verify|verify/);
+
  for(const metal of ['Ag','Cu','Pd','Pt'])assert.equal(s.materialRegions(blueprint,metal).length,0,'no unsupported or out-of-bounds marks');
  assert.equal(s.materialBlueprint({...view,object_gate:{mode:'unknown'}}),null);
  assert.equal(s.materialBlueprint({...view,board_blueprint:{...blueprint,coordinate_space:null}}),null);
