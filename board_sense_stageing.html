@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Board Sense Staging</title><style>html,body,#bs{margin:0;width:100%;height:100%;border:0;background:#050505}body{overflow:hidden}#bs{display:block}</style></head><body><iframe id="bs" src="board_sense.html?v=case42" title="Board Sense Staging"></iframe><script>
+<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Board Sense Staging</title><style>html,body,#bs{margin:0;width:100%;height:100%;border:0;background:#050505}body{overflow:hidden}#bs{display:block}</style></head><body><iframe id="bs" src="board_sense.html?v=case43" title="Board Sense Staging"></iframe><script>
 (function(){
   var frame=document.getElementById('bs');
   var STAGING_API='https://boardsensestaging-staging.up.railway.app';
@@ -191,7 +191,7 @@
       w.__boardSenseTesterFetchPatched=true;
     }
     var banner=d.createElement('div');
-    banner.textContent='STAGING ONLY • Correction review • backend revision 792fd57 • '+STAGING_API+' • build verified in Railway, not by this page';
+    banner.textContent='STAGING ONLY • Correction review • backend revision 103752b • '+STAGING_API+' • build verified in Railway, not by this page';
     banner.style.cssText='padding:10px;background:#332600;color:#ffd700;border:1px solid #ffd700;font:bold 13px monospace;overflow-wrap:anywhere';
     d.body.prepend(banner);
     if(!d.getElementById('spikeLibraryVerifyBtn')){
@@ -322,7 +322,7 @@
       finally{button.disabled=false;input.disabled=false}
     });
   }
-  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=186',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=181')})})}
+  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=187',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=181')})})}
   function loadSpikeDual(d){add(d,'spikeDualLoader','board_spike_dual.js?v=2')}
   function loadTargetArea(d){add(d,'targetAreaDisplayLoader','board_target_area_patch.js?v=2',function(){loadSpikeDual(d)})}
   frame.addEventListener('load',function(){try{var d=this.contentDocument;if(!d)return;installTesterAccess(d);add(d,'inspectionTargetLoader','board_inspection_target.js?v=4',function(){loadTargetArea(d)});if(d.getElementById('spikeScrapBridgeLoader')){loadTray(d);return}var b=d.createElement('script');b.id='spikeScrapBridgeLoader';b.src='board_scrap_bridge.js?v=3';b.async=false;b.onload=function(){loadTray(d)};b.onerror=function(){loadTray(d)};d.body.appendChild(b)}catch(e){console.error('Board Sense staging injection failed',e)}});
