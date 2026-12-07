@@ -15,3 +15,17 @@ assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/WRONG VIEW|<script
 assert.match(html,/not verified/);assert.match(s.markingSummary({views:[]}),/unavailable/);
 assert.match(source,/chipMode&&!second/);assert.match(source,/chipMode\?chipMission\(\):readTarget\(\)/);
 console.log('Chip mission and close-up marking evidence guards passed');
+
+s.window={};
+const weak={views:[{spike_role:'closeup',inspection_target:{status:'target_candidate',visual_target:{applicable:false,confidence:0},generic_top_match:{label:'IC-Rich Logic Area',confidence:70}}}]};
+assert.match(s.chipEvidenceSummary(weak),/Chip identity unresolved/);
+assert.match(s.chipEvidenceSummary(weak),/Target-specific geometry not established/);
+assert.doesNotMatch(s.chipEvidenceSummary(weak),/confirmed chip|0%/);
+const page=fs.readFileSync(require('node:path').join(__dirname,'..','board_sense.html'),'utf8');
+const a=page.indexOf('function blueprintImageSource'),b=page.indexOf('function renderBlueprint',a);assert.ok(a>=0&&b>a);
+const img={API:'https://example.invalid'};vm.runInNewContext(page.slice(a,b),img);
+assert.equal(img.blueprintImageSource('data:image/jpeg;base64,AAAA'),'data:image/jpeg;base64,AAAA');
+assert.equal(img.blueprintImageSource('data:image/svg+xml;base64,AAAA'),'');
+assert.equal(img.blueprintImageSource('//other.invalid/test'),'');
+assert.match(img.blueprintImageSource('/Blueprints/board.jpg'),/^https:\/\/example\.invalid\/Blueprints\/board\.jpg\?t=/);
+console.log('Inline blueprint and unresolved chip evidence checks passed');
