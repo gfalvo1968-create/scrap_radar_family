@@ -23,3 +23,8 @@ Target public launch: December 19, subject to acceptance. This is a feature-leve
 - Inspection of a loaded photo never submits a new analysis.
 - Production remains unchanged until explicitly authorized after coordinated acceptance.
 - Record exact commit, test run, deployment and real device evidence for each feature. Archive prototype success alone does not demonstrate live recognition accuracy.
+
+## Live recognition finding — December 7
+- iPad screenshots for IMG_6675.jpeg (photo 1) show a large AMD-marked IC and nearby NEC-marked IC, neither visibly covered by the numbered component boxes. Exact part number and processor role are unverified.
+- Numbered per-photo blueprints and material selector displayed; Au layer had zero qualifying candidates in the shown views. Do not interpret this as absence of gold.
+- Regression gate: verify conspicuous IC package detection and manufacturer/part marking recognition on the actual original image. Distinguish missing detector candidate from filtering/ranking/label recognition failure. Test large packages alongside smaller packages and connectors, using negative examples. No guessed model, package metallurgy, or grade. Preserve per-frame identity guards.
