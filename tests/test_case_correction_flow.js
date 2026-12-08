@@ -79,6 +79,18 @@ function packet(used=false){
  assert.equal(s.materialRegions(teaching,'Au').length,1,'inspection leads never become gold cues');
  assert.match(s.goldInspectionLeads(teaching)[1].reason,/Verify|verify/);
 
+ const p1={marker:'P1',type:'Large package face / inspection candidate',inspection_only:true,x:90,y:90,w:110,h:110};
+ const p2={...p1,marker:'P2',x:600,y:400};
+ const withPackages={...blueprint,package_inspection_leads:[p1,p2,{...p2,marker:'P3'},{...p2,marker:'P4',x:1790}]};
+ const packageLeads=s.goldInspectionLeads(withPackages);
+ assert.equal(packageLeads.length,2,'overlapping numbered IC and duplicate P region deduplicated');
+ assert.equal(packageLeads[0].number,'P1');
+ assert.equal(packageLeads[1].number,'P2');
+ assert.match(packageLeads[0].reason,/unknown/);
+ assert.equal(s.materialRegions(withPackages,'Au').length,1,'P markers never enter Au detector layer');
+ const badPackages={...blueprint,package_inspection_leads:[{...p1,inspection_only:false},{...p2,type:'other'},{...p1,marker:'<script>'},{...p2,w:-1}]};
+ assert.equal(s.goldInspectionLeads(badPackages).length,1,'reject untrusted or malformed package leads');
+ console.log('P marker Au? integration, coordinate validation and overlap protection passed');
  for(const metal of ['Ag','Cu','Pd','Pt'])assert.equal(s.materialRegions(blueprint,metal).length,0,'no unsupported or out-of-bounds marks');
  assert.equal(s.materialBlueprint({...view,object_gate:{mode:'unknown'}}),null);
  assert.equal(s.materialBlueprint({...view,board_blueprint:{...blueprint,coordinate_space:null}}),null);
