@@ -216,12 +216,30 @@ function goldInspectionLeads(b){
     'Board-edge connector bank':'Connector contacts may have gold plating. Inspect the actual contacts and verify material.',
     'IC-like package':'Some IC packages use gold bond wires, others use copper or aluminum or a different interconnect. Verify package construction.'
   };
-  return b.component_index.filter(function(r){
+  var numbered=b.component_index.filter(function(r){
     var a=r&&r.box;
     return r&&Object.prototype.hasOwnProperty.call(reasons,r.detector_label)&&a&&
       [a.x,a.y,a.w,a.h].every(Number.isInteger)&&a.x>=0&&a.y>=0&&a.w>0&&a.h>0&&a.x+a.w<=s.width&&a.y+a.h<=s.height;
   }).map(function(r){return {box:r.box,number:r.number,label:r.label,reason:reasons[r.detector_label]}});
+  // P markers remain unscored package-face leads, not detector-specific gold.
+  var packages=[],seen=new Set();
+  var raw=Array.isArray(b.package_inspection_leads)?b.package_inspection_leads.slice(0,4):[];
+  function overlaps(a,z){
+    var i=Math.max(0,Math.min(a.x+a.w,z.x+z.w)-Math.max(a.x,z.x))*Math.max(0,Math.min(a.y+a.h,z.y+z.h)-Math.max(a.y,z.y));
+    return i/Math.max(1,Math.min(a.w*a.h,z.w*z.h))>.65;
+  }
+  raw.forEach(function(r){
+    if(!r||r.inspection_only!==true||r.type!=='Large package face / inspection candidate'||typeof r.marker!=='string'||!/^P[1-4]$/.test(r.marker)||seen.has(r.marker))return;
+    var a={x:r.x,y:r.y,w:r.w,h:r.h};
+    if(![a.x,a.y,a.w,a.h].every(Number.isInteger)||a.x<0||a.y<0||a.w<=0||a.h<=0||a.x+a.w>s.width||a.y+a.h>s.height)return;
+    if(packages.some(function(p){return overlaps(a,p.box)}))return;
+    seen.add(r.marker);
+    packages.push({box:a,number:r.marker,label:'Possible package face',reason:'Possible package face. Inspect its markings and construction; gold, copper, aluminum or other interconnects are possible. Gold content and recoverable yield are unknown.'});
+  });
+  // Avoid displaying a second Au? marker for a numbered region contained in a P lead.
+  return numbered.filter(function(r){return !packages.some(function(p){return overlaps(r.box,p.box)})}).concat(packages);
 }
+
 function setCaseMaterialBlueprints(p,files){
   caseMaterialBlueprints.clear();
   if(!p||!Array.isArray(p.views)||p.views.length!==files.length)return;
