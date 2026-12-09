@@ -186,6 +186,7 @@ function objectGateStopHTML(d,p,correctionAuthorized){
 // Local-only inspection. Exact File identity, never filename or server calls.
 var casePreviewUrls=new Map();
 var caseMaterialBlueprints=new Map();
+var caseNormalizationEvidence=new WeakMap();
 var materialSymbols=['Au','Ag','Cu','Pd','Pt'];
 function materialBlueprint(view){
   var b=view&&view.board_blueprint,g=view&&view.object_gate,s=b&&b.coordinate_space;
@@ -265,9 +266,22 @@ function caseMarkerCrop(b,r){
 }
 // Only use the exact local File, with matching decoded coordinate dimensions.
 // Do not fall back to annotated pixels or guess a mismatched orientation.
-function caseOriginalCropPlan(b,r,w,h){
-  if(!b||!b.coordinate_space||w!==b.coordinate_space.width||h!==b.coordinate_space.height)return null;
-  var a=caseMarkerCrop(b,r),scale=Math.min(1,1000/Math.max(a[2],a[3]));
+function caseOriginalCropPlan(b,r,w,h,normalization){
+  if(!b||!b.coordinate_space||![w,h].every(function(n){return Number.isInteger(n)&&n>0&&n<=32768})||w*h>32000000)return null;
+  var s=b.coordinate_space,a=caseMarkerCrop(b,r);
+  if(w!==s.width||h!==s.height){
+    // Backend board_analysis_image uses EXIF-oriented full-frame thumbnail,
+    // never a crop. Only accept its declared 1600px normalization contract.
+    if(!normalization||normalization.normalized!==true||normalization.max_side!==1600||
+      Math.max(w,h)<=1600||Math.max(s.width,s.height)!==1600||
+      (w>=h)!==(s.width>=s.height))return null;
+    var ratio=1600/Math.max(w,h);
+    if(Math.abs(w*ratio-s.width)>1||Math.abs(h*ratio-s.height)>1)return null;
+    var x0=Math.floor(a[0]*w/s.width),y0=Math.floor(a[1]*h/s.height);
+    var x1=Math.min(w,Math.ceil((a[0]+a[2])*w/s.width)),y1=Math.min(h,Math.ceil((a[1]+a[3])*h/s.height));
+    a=[x0,y0,x1-x0,y1-y0];
+  }
+  var scale=Math.min(1,1000/Math.max(a[2],a[3]));
   return {source:a,width:Math.max(1,Math.round(a[2]*scale)),height:Math.max(1,Math.round(a[3]*scale))};
 }
 function renderCaseMarkerDetail(file,b,r){
@@ -280,10 +294,10 @@ function renderCaseMarkerDetail(file,b,r){
   function current(){return heading.parentNode===panel&&caseMaterialBlueprints.get(file)===b}
   function unavailable(){if(current())preview.textContent='Clean close-up unavailable: original image could not be matched to the blueprint coordinates. Inspect the original photograph instead.'}
   if(url){
-    var image=new Image();
+    var image=new Image();image.style.imageOrientation='from-image';
     image.onload=function(){
       if(!current())return;
-      var plan=caseOriginalCropPlan(b,r,image.naturalWidth,image.naturalHeight);
+      var plan=caseOriginalCropPlan(b,r,image.naturalWidth,image.naturalHeight,caseNormalizationEvidence.get(b));
       if(!plan){unavailable();return}
       try{
         var canvas=document.createElement('canvas'),a=plan.source;
@@ -297,7 +311,7 @@ function renderCaseMarkerDetail(file,b,r){
     image.onerror=unavailable;image.src=url;
   }else unavailable();
   function line(t){var p=document.createElement('p');p.textContent=t;panel.appendChild(p)}
-  line('Original-photo close-up, without numbered overlays. Enlargement cannot recover unreadable detail.');
+  line('When available, the close-up uses original photo pixels without numbered overlays. Enlargement cannot recover unreadable detail.');
   line(r.confidence===null?'Detector confidence: not supplied.':'Detector confidence: '+r.confidence+'% (region classification, not exact part identity).');
   line(r.reason);
   line('Manufacturer, model and component function: not verified for this marker. Material, recoverable grams and resale/scrap value remain unknown.');
@@ -328,7 +342,7 @@ function setupCaseMarkerDetails(file,b,svg,symbol,node){
 function setCaseMaterialBlueprints(p,files){
   caseMaterialBlueprints.clear();
   if(!p||!Array.isArray(p.views)||p.views.length!==files.length)return;
-  p.views.forEach(function(v,i){if(v&&v.view_number===i+1){var b=materialBlueprint(v);if(b)caseMaterialBlueprints.set(files[i],b)}});
+  p.views.forEach(function(v,i){if(v&&v.view_number===i+1){var b=materialBlueprint(v);if(b){caseMaterialBlueprints.set(files[i],b);if(v.analysis_image&&v.analysis_image.normalized===true&&v.analysis_image.max_side===1600)caseNormalizationEvidence.set(b,{normalized:true,max_side:1600})}}});
 }
 function drawCaseMaterial(file,symbol){
   var raw=E('casePhotoFull'),svg=E('casePhotoMaterial'),note=E('caseMaterialNote'),b=caseMaterialBlueprints.get(file);
