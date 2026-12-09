@@ -1,0 +1,26 @@
+name: Photo inspection review
+on:
+  push:
+    branches: [review/individual-photo-inspection]
+  pull_request:
+    branches: [review/one-time-photo-correction-ui]
+permissions:
+  contents: read
+jobs:
+  frontend-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax and run existing frontend tests
+        run: |
+          set -e
+          node --check board_case_tray.js
+          node --check board_case_report.js
+          for test_file in tests/test_*.js; do
+            echo "Running $test_file"
+            node "$test_file"
+          done
