@@ -91,6 +91,19 @@ function packet(used=false){
  const badPackages={...blueprint,package_inspection_leads:[{...p1,inspection_only:false},{...p2,type:'other'},{...p1,marker:'<script>'},{...p2,w:-1}]};
  assert.equal(s.goldInspectionLeads(badPackages).length,1,'reject untrusted or malformed package leads');
  console.log('P marker Au? integration, coordinate validation and overlap protection passed');
+
+ const allMarkers={...withPackages,component_index:[{number:1,label:'Contact',confidence:85,box:{x:0,y:0,w:20,h:30}},{number:2,label:'IC candidate',detector_label:'IC-like package',confidence:73,box:{x:80,y:90,w:110,h:110}},{number:3,label:'Winding candidate',detector_label:'Copper-wound magnetic candidate',box:{x:200,y:100,w:30,h:50}},{number:1,box:{x:40,y:50,w:10,h:10}},{number:4,box:{x:1790,y:890,w:20,h:20}},{number:5,box:{x:10,y:10,w:-1,h:10}},{number:'<script>',box:{x:10,y:10,w:20,h:20}}]};
+ const details=s.caseMarkerDetails(allMarkers);
+ assert.equal(JSON.stringify(details.map(r=>r.id)),JSON.stringify(['1','2','3','P1','P2']),'all valid numbered markers and independent P leads, even overlapping numbered regions');
+ assert.equal(details[0].confidence,85);
+ assert.equal(details[2].confidence,null);
+ assert.equal(details[3].confidence,null);
+ assert.match(details[2].reason,/not evidence of a copper winding/);
+ assert.equal(JSON.stringify(s.caseMarkerCrop(allMarkers,details[0])),JSON.stringify([0,0,30,40]),'crop clamps to photo boundaries');
+ assert.equal(requests.length,requestCount,'marker evidence selection and crop need no network request');
+ assert.equal(s.caseMarkerDetails(null).length,0);
+ console.log('All-marker local evidence and crop guards passed');
+
  for(const metal of ['Ag','Cu','Pd','Pt'])assert.equal(s.materialRegions(blueprint,metal).length,0,'no unsupported or out-of-bounds marks');
  assert.equal(s.materialBlueprint({...view,object_gate:{mode:'unknown'}}),null);
  assert.equal(s.materialBlueprint({...view,board_blueprint:{...blueprint,coordinate_space:null}}),null);
