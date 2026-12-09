@@ -110,12 +110,25 @@ function packet(used=false){
  assert.equal(s.caseOriginalCropPlan(allMarkers,details[0],1200,600),null,'preview dimensions must not be used as original dimensions');
  const large=s.caseOriginalCropPlan(allMarkers,{box:{x:0,y:0,w:1800,h:900}},1800,900);
  assert.equal(large.width,1000);assert.equal(large.height,500);
+ const normalized={...allMarkers,coordinate_space:{...allMarkers.coordinate_space,width:1600,height:1200,preview_width:1200,preview_height:900}};
+ const norm={normalized:true,max_side:1600};
+ const scaled=s.caseOriginalCropPlan(normalized,details[0],4032,3024,norm);
+ assert.equal(JSON.stringify(scaled),JSON.stringify({source:[0,0,76,101],width:76,height:101}),'full-resolution original crop uses oriented working-image scale');
+ assert.equal(s.caseOriginalCropPlan(normalized,details[0],4032,3024),null,'no normalization evidence means no scaling');
+ assert.equal(s.caseOriginalCropPlan(normalized,details[0],3024,4032,norm),null,'rotated dimensions rejected');
+ assert.equal(s.caseOriginalCropPlan(normalized,details[0],4032,2500,norm),null,'unrelated aspect rejected');
+ assert.equal(s.caseOriginalCropPlan(normalized,details[0],4032,3024,{normalized:true,max_side:1200}),null,'unexpected pipeline rejected');
+ s.setCaseMaterialBlueprints({views:[{...view,board_blueprint:normalized,analysis_image:norm}]},[first]);
+ assert.equal(s.caseNormalizationEvidence.get(normalized).max_side,1600,'normalization evidence stays with its own blueprint');
+ s.setCaseMaterialBlueprints({views:[{...view,board_blueprint:{...normalized}}]},[second]);
+ assert.equal(s.caseNormalizationEvidence.has(s.caseMaterialBlueprints.get(second)),false,'never borrow another image normalization');
+
  // Use exact local file object; render unmarked pixels through drawImage, never the annotated JPEG.
  const draws=[],imgs=[];
  function element(tag){return {tag,children:[],style:{},attrs:{},setAttribute(k,v){this.attrs[k]=v},appendChild(e){e.parentNode=this;this.children.push(e)},replaceChildren(...es){this.children.forEach(e=>e.parentNode=null);this.children=[];es.forEach(e=>this.appendChild(e))},querySelectorAll(){return []},getContext(){return {drawImage(...args){draws.push(args)}}}}}
  els.caseMarkerDetail=element('section');els.caseMarkerList=element('div');
  s.document={createElement:element};
- s.Image=class{constructor(){imgs.push(this)}set src(v){this.url=v}get src(){return this.url}};
+ s.Image=class{constructor(){this.style={};imgs.push(this)}set src(v){this.url=v}get src(){return this.url}};
  s.caseFiles=[first,second];s.caseMaterialBlueprints.set(first,allMarkers);
  s.renderCaseMarkerDetail(first,allMarkers,details[0]);
  const oldImage=imgs[0];
