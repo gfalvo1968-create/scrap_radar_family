@@ -263,20 +263,47 @@ function caseMarkerCrop(b,r){
   var x=Math.max(0,a.x-pad),y=Math.max(0,a.y-pad);
   return [x,y,Math.min(s.width,a.x+a.w+pad)-x,Math.min(s.height,a.y+a.h+pad)-y];
 }
+// Only use the exact local File, with matching decoded coordinate dimensions.
+// Do not fall back to annotated pixels or guess a mismatched orientation.
+function caseOriginalCropPlan(b,r,w,h){
+  if(!b||!b.coordinate_space||w!==b.coordinate_space.width||h!==b.coordinate_space.height)return null;
+  var a=caseMarkerCrop(b,r),scale=Math.min(1,1000/Math.max(a[2],a[3]));
+  return {source:a,width:Math.max(1,Math.round(a[2]*scale)),height:Math.max(1,Math.round(a[3]*scale))};
+}
 function renderCaseMarkerDetail(file,b,r){
   var panel=E('caseMarkerDetail');
   if(!panel||caseMaterialBlueprints.get(file)!==b)return;
   panel.replaceChildren();
   var heading=document.createElement('h3');heading.textContent='Marker '+r.id+' • '+r.label;panel.appendChild(heading);
-  var ns='http://www.w3.org/2000/svg',crop=document.createElementNS(ns,'svg'),im=document.createElementNS(ns,'image');
-  crop.setAttribute('viewBox',caseMarkerCrop(b,r).join(' '));crop.setAttribute('role','img');crop.setAttribute('aria-label','Enlarged annotated region '+r.id);crop.style.cssText='display:block;width:100%;max-height:260px;background:#050505';
-  im.setAttribute('href',b.image_url);im.setAttribute('width',b.coordinate_space.width);im.setAttribute('height',b.coordinate_space.height);im.setAttribute('preserveAspectRatio','none');crop.appendChild(im);panel.appendChild(crop);
+  var preview=document.createElement('div');preview.textContent='Preparing original-photo close-up…';panel.appendChild(preview);
+  var url=casePreviewUrl(file);
+  function current(){return heading.parentNode===panel&&caseMaterialBlueprints.get(file)===b}
+  function unavailable(){if(current())preview.textContent='Clean close-up unavailable: original image could not be matched to the blueprint coordinates. Inspect the original photograph instead.'}
+  if(url){
+    var image=new Image();
+    image.onload=function(){
+      if(!current())return;
+      var plan=caseOriginalCropPlan(b,r,image.naturalWidth,image.naturalHeight);
+      if(!plan){unavailable();return}
+      try{
+        var canvas=document.createElement('canvas'),a=plan.source;
+        canvas.width=plan.width;canvas.height=plan.height;canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Original unmarked close-up of marker '+r.id);
+        canvas.style.cssText='display:block;width:auto;max-width:100%;max-height:340px;height:auto;margin:0 auto;background:#050505';
+        var ctx=canvas.getContext('2d');if(!ctx){unavailable();return}
+        ctx.drawImage(image,a[0],a[1],a[2],a[3],0,0,plan.width,plan.height);
+        preview.replaceChildren(canvas);
+      }catch(_){unavailable()}
+    };
+    image.onerror=unavailable;image.src=url;
+  }else unavailable();
   function line(t){var p=document.createElement('p');p.textContent=t;panel.appendChild(p)}
-  line('Enlarged existing blueprint evidence. Enlargement cannot recover unreadable detail.');
+  line('Original-photo close-up, without numbered overlays. Enlargement cannot recover unreadable detail.');
   line(r.confidence===null?'Detector confidence: not supplied.':'Detector confidence: '+r.confidence+'% (region classification, not exact part identity).');
   line(r.reason);
   line('Manufacturer, model and component function: not verified for this marker. Material, recoverable grams and resale/scrap value remain unknown.');
   line('No new analysis or daily allowance used. Use a clear, straight-on photo of the markings if additional identification is needed.');
+  Array.prototype.forEach.call(E('caseMarkerList').querySelectorAll('button'),function(btn){btn.setAttribute('aria-pressed',String(btn.textContent===r.id))});
+  if(typeof panel.scrollIntoView==='function')panel.scrollIntoView({block:'nearest'});
 }
 function setupCaseMarkerDetails(file,b,svg,symbol,node){
   var list=E('caseMarkerList'),panel=E('caseMarkerDetail');
@@ -287,13 +314,11 @@ function setupCaseMarkerDetails(file,b,svg,symbol,node){
   if(!markers.length)return;
   var label=document.createElement('p');label.textContent='Inspect a marker: tap its outlined region or choose its number below.';list.appendChild(label);
   markers.forEach(function(r){
-    var btn=document.createElement('button');btn.type='button';btn.textContent=r.id;btn.setAttribute('aria-label','Inspect marker '+r.id);btn.style.cssText='margin:3px;min-width:44px;min-height:44px';btn.onclick=function(){renderCaseMarkerDetail(file,b,r)};list.appendChild(btn);
-    if(symbol!=='blueprint')return;
+    var btn=document.createElement('button');btn.type='button';btn.textContent=r.id;btn.setAttribute('aria-label','Inspect marker '+r.id);btn.setAttribute('aria-pressed','false');btn.style.cssText='margin:3px;min-width:44px;min-height:44px';btn.onclick=function(){renderCaseMarkerDetail(file,b,r)};list.appendChild(btn);
     var a=r.box,g=node('g',{'role':'button','tabindex':0,'aria-label':'Inspect marker '+r.id}),size=Math.max(16,Math.min(s.width,s.height)*.028),x=Math.max(size,Math.min(s.width-size,a.x+a.w/2)),y=Math.max(size,Math.min(s.height-size,a.y+a.h/2));
     g.style.cursor='pointer';
-    g.appendChild(node('rect',{x:a.x,y:a.y,width:a.w,height:a.h,fill:'transparent',stroke:'#d6ff00','stroke-width':Math.max(2,size/10)}));
-    g.appendChild(node('circle',{cx:x,cy:y,r:size,fill:'#111',stroke:'#d6ff00','stroke-width':Math.max(2,size/10)}));
-    var t=node('text',{x:x,y:y+size*.35,'font-size':size,'text-anchor':'middle',fill:'#d6ff00','pointer-events':'none'});t.textContent=r.id;g.appendChild(t);
+    g.appendChild(node('rect',{x:a.x,y:a.y,width:a.w,height:a.h,fill:'transparent','pointer-events':'all'}));
+    g.appendChild(node('circle',{cx:x,cy:y,r:size,fill:'transparent','pointer-events':'all'}));
     g.addEventListener('click',function(){renderCaseMarkerDetail(file,b,r)});
     g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();renderCaseMarkerDetail(file,b,r)}});
     svg.appendChild(g);
