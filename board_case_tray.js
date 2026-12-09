@@ -240,6 +240,66 @@ function goldInspectionLeads(b){
   return numbered.filter(function(r){return !packages.some(function(p){return overlaps(r.box,p.box)})}).concat(packages);
 }
 
+// Local evidence viewer: every validated marker is inspectable, without a new analysis.
+function caseMarkerDetails(b){
+  if(!b||!b.coordinate_space||!Array.isArray(b.component_index))return [];
+  var s=b.coordinate_space,seen=new Set(),out=[];
+  function put(id,a,label,confidence,reason){
+    if(seen.has(id)||!a||![a.x,a.y,a.w,a.h].every(Number.isInteger)||a.x<0||a.y<0||a.w<=0||a.h<=0||a.x+a.w>s.width||a.y+a.h>s.height)return;
+    seen.add(id);out.push({id:id,box:a,label:String(label||'Detected region').slice(0,180),confidence:typeof confidence==='number'&&Number.isFinite(confidence)&&confidence>=0&&confidence<=100?confidence:null,reason:reason});
+  }
+  b.component_index.slice(0,250).forEach(function(r){
+    if(!r||!Number.isInteger(r.number)||r.number<1||r.number>250)return;
+    var reason='Inspect the full component, its markings and board context before assigning a part identity or recovery value.';
+    if(r.detector_label==='Copper-wound magnetic candidate')reason='Check for an actual winding and magnetic core. A row of IC pins alone is not evidence of a copper winding.';
+    if(r.detector_label==='IC-like package')reason='Inspect the entire IC package and readable markings. Internal interconnect and metal composition are not established.';
+    put(String(r.number),r.box,r.label,r.confidence,reason);
+  });
+  goldInspectionLeads(b).filter(function(r){return typeof r.number==='string'&&/^P[1-4]$/.test(r.number)}).forEach(function(r){put(r.number,r.box,r.label,null,r.reason)});
+  return out;
+}
+function caseMarkerCrop(b,r){
+  var s=b.coordinate_space,a=r.box,pad=Math.max(10,Math.round(Math.max(a.w,a.h)*.25));
+  var x=Math.max(0,a.x-pad),y=Math.max(0,a.y-pad);
+  return [x,y,Math.min(s.width,a.x+a.w+pad)-x,Math.min(s.height,a.y+a.h+pad)-y];
+}
+function renderCaseMarkerDetail(file,b,r){
+  var panel=E('caseMarkerDetail');
+  if(!panel||caseMaterialBlueprints.get(file)!==b)return;
+  panel.replaceChildren();
+  var heading=document.createElement('h3');heading.textContent='Marker '+r.id+' • '+r.label;panel.appendChild(heading);
+  var ns='http://www.w3.org/2000/svg',crop=document.createElementNS(ns,'svg'),im=document.createElementNS(ns,'image');
+  crop.setAttribute('viewBox',caseMarkerCrop(b,r).join(' '));crop.setAttribute('role','img');crop.setAttribute('aria-label','Enlarged annotated region '+r.id);crop.style.cssText='display:block;width:100%;max-height:260px;background:#050505';
+  im.setAttribute('href',b.image_url);im.setAttribute('width',b.coordinate_space.width);im.setAttribute('height',b.coordinate_space.height);im.setAttribute('preserveAspectRatio','none');crop.appendChild(im);panel.appendChild(crop);
+  function line(t){var p=document.createElement('p');p.textContent=t;panel.appendChild(p)}
+  line('Enlarged existing blueprint evidence. Enlargement cannot recover unreadable detail.');
+  line(r.confidence===null?'Detector confidence: not supplied.':'Detector confidence: '+r.confidence+'% (region classification, not exact part identity).');
+  line(r.reason);
+  line('Manufacturer, model and component function: not verified for this marker. Material, recoverable grams and resale/scrap value remain unknown.');
+  line('No new analysis or daily allowance used. Use a clear, straight-on photo of the markings if additional identification is needed.');
+}
+function setupCaseMarkerDetails(file,b,svg,symbol,node){
+  var list=E('caseMarkerList'),panel=E('caseMarkerDetail');
+  if(!list||!panel)return;
+  list.replaceChildren();panel.replaceChildren();
+  if(!b)return;
+  var markers=caseMarkerDetails(b),s=b.coordinate_space;
+  if(!markers.length)return;
+  var label=document.createElement('p');label.textContent='Inspect a marker: tap its outlined region or choose its number below.';list.appendChild(label);
+  markers.forEach(function(r){
+    var btn=document.createElement('button');btn.type='button';btn.textContent=r.id;btn.setAttribute('aria-label','Inspect marker '+r.id);btn.style.cssText='margin:3px;min-width:44px;min-height:44px';btn.onclick=function(){renderCaseMarkerDetail(file,b,r)};list.appendChild(btn);
+    if(symbol!=='blueprint')return;
+    var a=r.box,g=node('g',{'role':'button','tabindex':0,'aria-label':'Inspect marker '+r.id}),size=Math.max(16,Math.min(s.width,s.height)*.028),x=Math.max(size,Math.min(s.width-size,a.x+a.w/2)),y=Math.max(size,Math.min(s.height-size,a.y+a.h/2));
+    g.style.cursor='pointer';
+    g.appendChild(node('rect',{x:a.x,y:a.y,width:a.w,height:a.h,fill:'transparent',stroke:'#d6ff00','stroke-width':Math.max(2,size/10)}));
+    g.appendChild(node('circle',{cx:x,cy:y,r:size,fill:'#111',stroke:'#d6ff00','stroke-width':Math.max(2,size/10)}));
+    var t=node('text',{x:x,y:y+size*.35,'font-size':size,'text-anchor':'middle',fill:'#d6ff00','pointer-events':'none'});t.textContent=r.id;g.appendChild(t);
+    g.addEventListener('click',function(){renderCaseMarkerDetail(file,b,r)});
+    g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();renderCaseMarkerDetail(file,b,r)}});
+    svg.appendChild(g);
+  });
+}
+
 function setCaseMaterialBlueprints(p,files){
   caseMaterialBlueprints.clear();
   if(!p||!Array.isArray(p.views)||p.views.length!==files.length)return;
@@ -247,6 +307,7 @@ function setCaseMaterialBlueprints(p,files){
 }
 function drawCaseMaterial(file,symbol){
   var raw=E('casePhotoFull'),svg=E('casePhotoMaterial'),note=E('caseMaterialNote'),b=caseMaterialBlueprints.get(file);
+  var markerList=E('caseMarkerList'),markerDetail=E('caseMarkerDetail');if(markerList)markerList.replaceChildren();if(markerDetail)markerDetail.replaceChildren();
   svg.replaceChildren();svg.hidden=true;svg.style.display='none';raw.hidden=false;raw.style.display='block';
   if(symbol==='original'){note.textContent='Original photograph. Choose a material layer to inspect detector-supported candidates.';return}
   if(!b){note.textContent='No validated per-photo blueprint is available. Material locations remain unknown.';return}
@@ -254,9 +315,11 @@ function drawCaseMaterial(file,symbol){
   function node(tag,attrs){var el=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){el.setAttribute(k,String(attrs[k]))});return el}
   svg.setAttribute('viewBox','0 0 '+s.width+' '+s.height);
   svg.appendChild(node('image',{href:b.image_url,x:0,y:0,width:s.width,height:s.height,preserveAspectRatio:'none'}));
+  if(symbol==='blueprint'){raw.hidden=true;raw.style.display='none';svg.hidden=false;svg.style.display='block';note.textContent='Interactive blueprint • existing evidence only. Each marker is an inspection candidate.';setupCaseMarkerDetails(file,b,svg,symbol,node);return}
   var leads=symbol==='Au?'?goldInspectionLeads(b):[],regions=symbol==='Au?'?leads:materialRegions(b,symbol),size=Math.max(18,Math.min(s.width,s.height)*0.05),color=symbol==='Au'||symbol==='Au?'?'#ffd54a':symbol==='Cu'?'#f5a16a':'#eeeeee';
   regions.forEach(function(r){var a=r.box,x=Math.min(s.width-size,Math.max(size,a.x+a.w/2)),y=Math.min(s.height-size,Math.max(size,a.y+a.h/2));svg.appendChild(node('rect',{x:a.x,y:a.y,width:a.w,height:a.h,fill:'none',stroke:color,'stroke-width':Math.max(2,size/10),'stroke-dasharray':symbol==='Au?'?size/2+' '+size/3:'none'}));svg.appendChild(node('circle',{cx:x,cy:y,r:size,fill:'#111111',stroke:color,'stroke-width':Math.max(2,size/10)}));var t=node('text',{x:x,y:y+size*0.32,'font-size':size,'font-weight':'bold','text-anchor':'middle',fill:color});t.textContent=symbol;svg.appendChild(t)});
   raw.hidden=true;raw.style.display='none';svg.hidden=false;svg.style.display='block';
+  setupCaseMarkerDetails(file,b,svg,symbol,node);
   if(symbol==='Au?'){note.textContent=leads.length?leads.length+' inspection lead(s), not gold detections. Au? means investigate package or contact construction; no composition or yield is established.':'No eligible gold inspection leads in this view. Presence remains unknown.';leads.forEach(function(r){var line=document.createElement('div');line.textContent='Marker '+String(r.number==null?'?':r.number)+' • '+r.reason;note.appendChild(line)});return}
   note.textContent=regions.length?regions.length+' '+symbol+' candidate region(s) in this photo. Possible material only; composition, grams and payout are unverified.': 'No detector-supported '+symbol+' locations in this view. Presence remains unknown, not absent.';
 }
@@ -278,7 +341,7 @@ function openCasePhoto(index){
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='casePhotoViewer';
     dialog.style.cssText='width:min(95vw,1000px);max-height:94vh;box-sizing:border-box;background:#101510;color:#e1ffdd;border:2px solid #39ff14;border-radius:12px;padding:12px;overflow:auto';
-    dialog.innerHTML='<h2 id="casePhotoViewerTitle"></h2><p>Original photograph • local inspection only. No additional analysis or daily allowance.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-zoom="1">Fit</button><button type="button" data-zoom="2">2×</button><button type="button" data-zoom="3">3×</button><button type="button" id="closeCasePhotoViewer">Close</button></div><p><label>Material layer <select id="caseMaterialLayer"><option value="original">Original photo</option><option>Au</option><option value="Au?">Au? — inspection leads</option><option>Ag</option><option>Cu</option><option>Pd</option><option>Pt</option></select></label></p><p id="caseMaterialNote" role="status"></p><div id="casePhotoViewport" style="overflow:auto;max-height:67vh;margin-top:10px;background:#050505"><img id="casePhotoFull" alt="" style="display:block;width:100%;height:auto;max-height:65vh;object-fit:contain"><svg id="casePhotoMaterial" xmlns="http://www.w3.org/2000/svg" style="display:none;width:100%;height:auto" role="img" aria-label="Candidate material blueprint"></svg></div>';
+    dialog.innerHTML='<h2 id="casePhotoViewerTitle"></h2><p>Original photograph • local inspection only. No additional analysis or daily allowance.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-zoom="1">Fit</button><button type="button" data-zoom="2">2×</button><button type="button" data-zoom="3">3×</button><button type="button" id="closeCasePhotoViewer">Close</button></div><p><label>Material layer <select id="caseMaterialLayer"><option value="original">Original photo</option><option value="blueprint">Blueprint • inspect all markers</option><option>Au</option><option value="Au?">Au? — inspection leads</option><option>Ag</option><option>Cu</option><option>Pd</option><option>Pt</option></select></label></p><p id="caseMaterialNote" role="status"></p><div id="casePhotoViewport" style="overflow:auto;max-height:67vh;margin-top:10px;background:#050505"><img id="casePhotoFull" alt="" style="display:block;width:100%;height:auto;max-height:65vh;object-fit:contain"><svg id="casePhotoMaterial" xmlns="http://www.w3.org/2000/svg" style="display:none;width:100%;height:auto" role="group" aria-label="Candidate material blueprint"></svg></div><div id="caseMarkerList" aria-label="Component marker buttons"></div><section id="caseMarkerDetail" aria-live="polite" style="margin-top:12px"></section>';
     dialog.setAttribute('aria-labelledby','casePhotoViewerTitle');document.body.appendChild(dialog);
     E('closeCasePhotoViewer').onclick=closeCasePhotoViewer;
     Array.prototype.forEach.call(dialog.querySelectorAll('[data-zoom]'),function(btn){btn.onclick=function(){
@@ -286,13 +349,13 @@ function openCasePhoto(index){
       img.style.width=(z*100)+'%';img.style.maxWidth='none';img.style.maxHeight=z===1?'65vh':'none';E('casePhotoMaterial').style.width=(z*100)+'%';
       E('casePhotoViewport').scrollLeft=0;E('casePhotoViewport').scrollTop=0;
     }});
-    dialog.addEventListener('close',function(){E('casePhotoFull').removeAttribute('src');E('casePhotoMaterial').replaceChildren()});
+    dialog.addEventListener('close',function(){E('casePhotoFull').removeAttribute('src');E('casePhotoMaterial').replaceChildren();E('caseMarkerList').replaceChildren();E('caseMarkerDetail').replaceChildren()});
   }
   E('casePhotoViewerTitle').textContent='Photo '+(index+1)+' of '+caseFiles.length+' • '+file.name;
   var img=E('casePhotoFull');img.src=url;img.alt='Original photo '+(index+1)+': '+file.name;
   img.style.width='100%';img.style.maxHeight='65vh';
-  E('casePhotoMaterial').style.width='100%';E('caseMaterialLayer').value='original';
-  E('caseMaterialLayer').onchange=function(){drawCaseMaterial(file,this.value)};drawCaseMaterial(file,'original');
+  E('casePhotoMaterial').style.width='100%';E('caseMaterialLayer').value=caseMaterialBlueprints.has(file)?'blueprint':'original';
+  E('caseMaterialLayer').onchange=function(){drawCaseMaterial(file,this.value)};drawCaseMaterial(file,E('caseMaterialLayer').value);
   E('casePhotoViewport').scrollLeft=0;E('casePhotoViewport').scrollTop=0;
   if(!dialog.open)dialog.showModal();
 }
