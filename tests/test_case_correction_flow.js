@@ -104,6 +104,36 @@ function packet(used=false){
  assert.equal(s.caseMarkerDetails(null).length,0);
  console.log('All-marker local evidence and crop guards passed');
 
+ const plan=s.caseOriginalCropPlan(allMarkers,details[0],1800,900);
+ assert.equal(JSON.stringify(plan),JSON.stringify({source:[0,0,30,40],width:30,height:40}));
+ assert.equal(s.caseOriginalCropPlan(allMarkers,details[0],900,1800),null,'rotated dimensions fail closed');
+ assert.equal(s.caseOriginalCropPlan(allMarkers,details[0],1200,600),null,'preview dimensions must not be used as original dimensions');
+ const large=s.caseOriginalCropPlan(allMarkers,{box:{x:0,y:0,w:1800,h:900}},1800,900);
+ assert.equal(large.width,1000);assert.equal(large.height,500);
+ // Use exact local file object; render unmarked pixels through drawImage, never the annotated JPEG.
+ const draws=[],imgs=[];
+ function element(tag){return {tag,children:[],style:{},attrs:{},setAttribute(k,v){this.attrs[k]=v},appendChild(e){e.parentNode=this;this.children.push(e)},replaceChildren(...es){this.children.forEach(e=>e.parentNode=null);this.children=[];es.forEach(e=>this.appendChild(e))},querySelectorAll(){return []},getContext(){return {drawImage(...args){draws.push(args)}}}}}
+ els.caseMarkerDetail=element('section');els.caseMarkerList=element('div');
+ s.document={createElement:element};
+ s.Image=class{constructor(){imgs.push(this)}set src(v){this.url=v}get src(){return this.url}};
+ s.caseFiles=[first,second];s.caseMaterialBlueprints.set(first,allMarkers);
+ s.renderCaseMarkerDetail(first,allMarkers,details[0]);
+ const oldImage=imgs[0];
+ assert.match(oldImage.src,/^blob:local-/);
+ s.renderCaseMarkerDetail(first,allMarkers,details[1]);
+ oldImage.naturalWidth=1800;oldImage.naturalHeight=900;oldImage.onload();
+ assert.equal(draws.length,0,'stale image cannot overwrite current selection');
+ const latest=imgs[1];latest.naturalWidth=1800;latest.naturalHeight=900;latest.onload();
+ assert.equal(draws.length,1);assert.equal(draws[0][0],latest);
+ assert.equal(JSON.stringify(draws[0].slice(1,5)),JSON.stringify(s.caseMarkerCrop(allMarkers,details[1])));
+ assert.equal(els.caseMarkerDetail.children[1].children[0].tag,'canvas');
+ s.renderCaseMarkerDetail(first,allMarkers,details[0]);imgs[2].naturalWidth=900;imgs[2].naturalHeight=1800;imgs[2].onload();
+ assert.equal(draws.length,1,'mismatched image is not cropped');
+ assert.match(els.caseMarkerDetail.children[1].textContent,/unavailable/);
+ assert.equal(requests.length,requestCount,'original crop still uses no new analysis');
+ console.log('Original unmarked image crop, dimensions, stale selection and no-fetch guards passed');
+
+
  for(const metal of ['Ag','Cu','Pd','Pt'])assert.equal(s.materialRegions(blueprint,metal).length,0,'no unsupported or out-of-bounds marks');
  assert.equal(s.materialBlueprint({...view,object_gate:{mode:'unknown'}}),null);
  assert.equal(s.materialBlueprint({...view,board_blueprint:{...blueprint,coordinate_space:null}}),null);
