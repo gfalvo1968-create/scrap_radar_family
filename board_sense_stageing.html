@@ -127,7 +127,7 @@
       if(!b.available||!items.length){
         box.innerHTML='<div class="warning-box">Component breakdown unavailable until SPIKE has one safe board view with detector-supported component regions.</div>';return;
       }
-      var iw=Number(b.image_width)||0,ih=Number(b.image_height)||0,url=(w.API||STAGING_API)+(b.image_url||'')+'?t='+Date.now();
+      var iw=Number(b.image_width)||0,ih=Number(b.image_height)||0,url=(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image_url||'')?b.image_url:(w.API||STAGING_API)+(b.image_url||'')+'?t='+Date.now());
       var shown=items.slice(0,9);
       box.innerHTML='<div class="board-breakdown-grid">'+shown.map(function(item){
         var q=item.box||{},x=Math.max(0,Number(q.x)||0),y=Math.max(0,Number(q.y)||0),rw=Math.max(1,Number(q.w)||1),rh=Math.max(1,Number(q.h)||1);
