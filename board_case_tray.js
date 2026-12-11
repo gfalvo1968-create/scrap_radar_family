@@ -65,7 +65,7 @@ function renderComponentBreakdown(d,p){
   }
   var src=selected.sourceView?'<p><b>Blueprint source:</b> Photo '+safe(selected.sourceView)+' (best safe component view)</p>':'';
   var sourceView=Number(selected.sourceView)||0,sourceResult=sourceView&&p&&Array.isArray(p.views)?p.views[sourceView-1]:null,sourceName=sourceResult&&sourceResult.board||'',previewUrls=window.__boardSenseStagingPreviewUrls||{};
-  var imageUrl=sourceName&&previewUrls[sourceName]?previewUrls[sourceName]:(bp.image_url?(API+bp.image_url+'?t='+Date.now()):'');
+  var imageUrl=sourceName&&previewUrls[sourceName]?previewUrls[sourceName]:(bp.image_url?((/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(bp.image_url||'')?bp.image_url:API+bp.image_url+'?t='+Date.now())):'');
   var h=src+'<div class="blueprint-index">';
   items.forEach(function(item){
     var q=item.box||{},crop=imageUrl?'<div class="component-crop" data-x="'+safe(q.x||0)+'" data-y="'+safe(q.y||0)+'" data-w="'+safe(q.w||1)+'" data-h="'+safe(q.h||1)+'"><img src="'+safe(imageUrl)+'" alt="Component '+safe(item.number||'?')+' close-up"></div>':'';
