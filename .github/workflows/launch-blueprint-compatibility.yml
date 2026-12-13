@@ -14,3 +14,4 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/launch_blueprint_compatibility.cjs
+      - run: node tests/launch_duplicate_replacement.cjs
