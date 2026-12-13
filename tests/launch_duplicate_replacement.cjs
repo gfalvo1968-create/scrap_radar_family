@@ -3,7 +3,7 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync('board_case_tray.js','utf8');
 const elements={};
-function element(){return {textContent:'',innerHTML:'',checked:true,querySelectorAll(){return []}}}
+function element(){return {textContent:'',innerHTML:'',checked:true,closest(){return null},querySelectorAll(){return []}}}
 for(const id of ['caseTray','uploadStatus','sameBoardConfirmation','analyzeCaseBtn','predictionBox','componentBreakdownBox']) elements[id]=element();
 const original=Array.from({length:6},(_,i)=>({name:'photo'+(i+1)+'.jpg',size:100}));
 const replacement={name:'new.jpg',size:100};
