@@ -63,6 +63,21 @@
     });
     var combined=(data&&data.combined)||{},tool=combined.spike_tool_use||null,views=(data&&data.views)||[];
     if(views.length){html+='<hr><b style="color:#7dff7d">PHYSICAL FINGERPRINTS</b>';views.forEach(function(v,i){var fp=v.physical_fingerprint||{};html+='<br><b>Photo '+esc(v.view_number||i+1)+'</b> coverage='+esc(fp.coverage||'n/a')+' quality='+esc(fp.geometry_quality||'n/a')+' aspect='+esc(fp.board_aspect==null?'n/a':fp.board_aspect)+' holes='+esc(fp.hole_count==null?'n/a':fp.hole_count)+' landmarks='+esc(fp.landmark_count==null?'n/a':fp.landmark_count)})}
+    var overlap=combined.photo_overlap_diagnostics;
+    html+='<hr><b style="color:#00d4ff">PHOTO MATCHING EVIDENCE (inspection only)</b>';
+    if(!overlap){html+='<br>No overlap diagnostics returned. Check tester authorization and backend response.';}
+    else {
+      html+='<br>Status: '+esc(overlap.status||'unknown')+'<br>Physical identity is not verified by these metrics.';
+      (Array.isArray(overlap.pairs)?overlap.pairs:[]).slice(0,15).forEach(function(p){
+        html+='<br><br><b>Photos '+esc((p.views||[]).join(' / '))+'</b>';
+        function metrics(m,label){
+          if(!m)return;
+          html+='<br>'+esc(label)+': '+esc(m.status||'unknown');
+          ['mutual_matches','geometric_inliers','inlier_fraction','inlier_spread'].forEach(function(k){if(m[k]!=null)html+=' | '+esc(k)+'='+esc(JSON.stringify(m[k]));});
+        }
+        metrics(p,'ORB');metrics(p.sift_registration,'SIFT');
+      });
+    }
     if(tool){
       html+='<hr><b style="color:#00d4ff">SPIKE TOOL USE</b><br>Status: '+esc(tool.status||'n/a')+'<br>Used: '+esc((tool.tools_used||[]).join(', ')||'none')+'<br>Identity override: '+String(!!tool.identity_override);
       if(tool.independent_whole_view_count!=null)html+='<br>Independent whole-board views: '+esc(tool.independent_whole_view_count);
