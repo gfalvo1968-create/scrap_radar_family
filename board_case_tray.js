@@ -2,6 +2,7 @@
 (function(){
 var caseFiles=[];
 var caseRunPending=false;
+var duplicateViews=[];
 function verifiedPhotoCount(payload, submittedCount){
   var count=payload&&payload.photo_count;
   if(!Number.isInteger(count)||count!==submittedCount||!Array.isArray(payload.views)||payload.views.length!==count||!payload.combined||typeof payload.combined!=='object'){
@@ -110,8 +111,18 @@ function objectGateStopHTML(d,p){
 function tray(){
   var b=E('caseTray');if(!b)return;
   if(!caseFiles.length){b.innerHTML='<span class="muted">Case tray empty. Add 2–6 photos of the same board.</span>';return}
-  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+caseFiles.map(function(f,i){return '<div class="blueprint-item"><span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> <button type="button" data-rm="'+i+'">Remove</button></div>'}).join('');
-  Array.prototype.forEach.call(b.querySelectorAll('[data-rm]'),function(x){x.onclick=function(){if(caseRunPending)return;caseFiles.splice(Number(x.getAttribute('data-rm')),1);tray()}})
+  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+caseFiles.map(function(f,i){var flagged=duplicateViews.indexOf(i+1)>=0;return '<div class="blueprint-item"'+(flagged?' style="border:2px solid #ffd700"':'')+'><span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> '+(flagged?'<b>Replacement requested</b> <label>Replace photo '+(i+1)+' <input type="file" accept="image/*" data-replace="'+i+'"></label>':'')+' <button type="button" data-rm="'+i+'">Remove</button></div>'}).join('');
+  Array.prototype.forEach.call(b.querySelectorAll('[data-rm]'),function(x){x.onclick=function(){if(caseRunPending)return;caseFiles.splice(Number(x.getAttribute('data-rm')),1);duplicateViews=[];if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;tray()}});
+  Array.prototype.forEach.call(b.querySelectorAll('[data-replace]'),function(x){x.onchange=function(){
+    if(caseRunPending||!x.files||!x.files.length)return;
+    var i=Number(x.getAttribute('data-replace')),f=x.files[0],error=caseFileError(f);
+    if(error){E('uploadStatus').textContent=error;x.value='';return}
+    if(i<0||i>=caseFiles.length||duplicateViews.indexOf(i+1)<0)return;
+    caseFiles[i]=f;duplicateViews=duplicateViews.filter(function(n){return n!==i+1});
+    if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
+    E('uploadStatus').textContent='Photo '+(i+1)+' replaced. Other photos retained. '+(duplicateViews.length?'Replace remaining flagged photos.':'Ready to verify again.');
+    tray();
+  }});
 }
 // Mirror the server upload limits for fast feedback. The server remains
 // authoritative and checks actual decoded image contents, not just the name.
@@ -270,6 +281,7 @@ function caseUploadError(status,payload){
 }
 async function run(){
   if(caseRunPending)return;
+  if(duplicateViews.length){E('uploadStatus').textContent='Replace flagged photos before retrying.';return}
   if(caseFiles.length<2){E('uploadStatus').textContent='Add at least 2 photos of the same board before analysis.';return}
   try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
   var submittedFiles=caseFiles.slice();caseRunPending=true;
@@ -286,7 +298,19 @@ async function run(){
     var r=await fetch(API+'/analyze-case',{method:'POST',body:fd});
     var p;
     try{p=await r.json()}catch(_){p=null}
+    if(r.status===422&&p&&p.status==='duplicate_photos'&&p.allowance_consumed===false&&Array.isArray(p.replace_views)){
+      duplicateViews=Array.from(new Set(p.replace_views.filter(function(n){return Number.isInteger(n)&&n>=1&&n<=submittedFiles.length})));
+      if(duplicateViews.length){
+        clearMissionState();
+        if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
+        if(E('predictionBox'))E('predictionBox').textContent='Case paused: duplicate photo correction required. No verified report.';
+        if(E('componentBreakdownBox'))E('componentBreakdownBox').textContent='Withheld pending corrected photographs.';
+        E('uploadStatus').textContent='Replace photo(s) '+duplicateViews.join(', ')+'. Other photos retained. No allowance deducted.';
+        tray();return;
+      }
+    }
     if(!r.ok)throw new Error(caseUploadError(r.status,p));
+    duplicateViews=[];tray();
     if(!p||typeof p!=='object')throw new Error('The server returned an unreadable result. No board report was accepted.');
     if(p.status==='error'||p.status==='limit_reached'||p.status==='temporarily_unavailable')throw new Error(caseUploadError(r.status,p));
     var confirmedPhotoCount=verifiedPhotoCount(p,submittedFiles.length);
@@ -345,7 +369,7 @@ function clearMissionState(){
 }
 function reset(){
   if(caseRunPending){E('uploadStatus').textContent='Wait for this analysis to finish before starting a new case.';return}
-  caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
+  caseFiles=[];duplicateViews=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
   if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
   if(E('caseItemKind'))E('caseItemKind').value='auto';
   clearMissionState();
