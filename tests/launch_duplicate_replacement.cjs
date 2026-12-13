@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const source=fs.readFileSync('board_case_tray.js','utf8');
+const elements={};
+function element(){return {textContent:'',innerHTML:'',checked:true,querySelectorAll(){return []}}}
+for(const id of ['caseTray','uploadStatus','sameBoardConfirmation','analyzeCaseBtn','predictionBox','componentBreakdownBox']) elements[id]=element();
+const original=Array.from({length:6},(_,i)=>({name:'photo'+(i+1)+'.jpg',size:100}));
+const replacement={name:'new.jpg',size:100};
+const input={files:[],value:'',getAttribute(){return '5'}};
+elements.caseTray.querySelectorAll=s=>s==='[data-replace]'&&elements.caseTray.innerHTML.includes('data-replace="5"')?[input]:[];
+const context={document:{readyState:'loading',addEventListener(){},getElementById:id=>elements[id]||null},window:{dispatchEvent(){}},CustomEvent:function(){},FormData:class{append(){}},API:'',fetch:async()=>({status:422,ok:false,json:async()=>({status:'duplicate_photos',allowance_consumed:false,replace_views:[6]})})};
+vm.createContext(context);
+const instrumented=source.replace(/\}\)\(\);\s*$/, 'globalThis.test={run, tray, setFiles:f=>{caseFiles=f.slice()}, files:()=>caseFiles.slice(), flags:()=>duplicateViews.slice()};})();');
+vm.runInContext(instrumented,context);
+(async()=>{
+ const t=context.test;t.setFiles(original);
+ await t.run();
+ assert.deepEqual(Array.from(t.flags()),[6]);
+ assert.match(elements.caseTray.innerHTML,/Replace photo 6/);
+ assert.match(elements.uploadStatus.textContent,/No allowance deducted/);
+ assert.equal(elements.sameBoardConfirmation.checked,false);
+ input.files=[{name:'bad.heic',size:100}];input.onchange();
+ assert.equal(t.files()[5],original[5]);
+ assert.deepEqual(Array.from(t.flags()),[6]);
+ elements.sameBoardConfirmation.checked=true;
+ input.files=[replacement];input.onchange();
+ assert.equal(t.files().length,6);
+ for(let i=0;i<5;i++)assert.equal(t.files()[i],original[i]);
+ assert.equal(t.files()[5],replacement);
+ assert.equal(elements.sameBoardConfirmation.checked,false);
+ assert.equal(t.flags().length,0);
+ console.log('PASS: duplicate response, invalid replacement, in-place replacement, retained files and confirmation reset');
+})().catch(e=>{console.error(e);process.exitCode=1});
