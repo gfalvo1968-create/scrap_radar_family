@@ -4,7 +4,30 @@ var caseFiles=[];
 var caseRunPending=false;
 var duplicateViews=[];
 var pendingCaseId=null;
-function clearPendingCase(){pendingCaseId=null;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;}
+var caseRecoveryEpoch=0;
+function hideCaseRecovery(){caseRecoveryEpoch++;var b=E('caseCheckAllowanceBtn');if(b){b.hidden=true;b.disabled=false;if(b.style)b.style.display='none'}}
+function showCaseRecovery(){var b=E('caseCheckAllowanceBtn');if(b){b.hidden=false;b.disabled=false;if(b.style)b.style.display=''}}
+function clearPendingCase(){pendingCaseId=null;hideCaseRecovery();if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;}
+function recoveryMessage(){return 'Connection or response interrupted. No verified report received. The server may still be processing or may have completed the case. Your photos are retained. Check your allowance before retrying.'}
+async function checkCaseAllowance(){
+  var button=E('caseCheckAllowanceBtn');if(caseRunPending||!button||button.hidden||button.disabled)return;
+  var epoch=caseRecoveryEpoch,controller=typeof AbortController==='function'?new AbortController():null;
+  var timer=controller?setTimeout(function(){controller.abort()},5000):null;
+  button.disabled=true;E('uploadStatus').textContent='Checking current allowance without resubmitting photographs…';
+  try{
+    var options={cache:'no-store'};if(controller)options.signal=controller.signal;
+    var r=await fetch(API+'/free-usage',options),p=await r.json(),u=p&&p.free_usage;
+    if(!r.ok||!u)throw Error('Allowance unavailable');
+    if(epoch!==caseRecoveryEpoch)return;
+    var text;
+    if(u.reason==='authorized_tester_bypass')text='Tester access is active. This does not establish the public allowance or whether the interrupted request finished. No report received.';
+    else if(!Number.isSafeInteger(u.used_today)||!Number.isSafeInteger(u.limit)||!Number.isSafeInteger(u.remaining)||u.used_today<0||u.limit<0||u.remaining<0||u.remaining!==Math.max(0,u.limit-u.used_today))throw Error('Allowance unavailable');
+    else if(u.remaining===0)text='The server currently reports '+u.used_today+' of '+u.limit+' used. No report received; do not submit again while your allowance is exhausted. Automatic recovery of a completed but undelivered report is not available.';
+    else text='The server currently reports '+u.remaining+' of '+u.limit+' available. An interrupted request may still finish or reserve capacity for up to 15 minutes. '+(pendingCaseId?'The prior confirmation case is retained; after checking completion, explicitly confirm again only if these are the same photos of one physical board.':'Wait for the prior request to settle before starting another case.');
+    E('uploadStatus').textContent=text;
+  }catch(_){if(epoch===caseRecoveryEpoch)E('uploadStatus').textContent='Unable to verify your allowance. Do not assume no deduction. Your photos are retained; check again when the connection returns.'}
+  finally{if(timer!==null)clearTimeout(timer);if(epoch===caseRecoveryEpoch)button.disabled=false}
+}
 function validCaseId(v){return typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);}
 function verifiedPhotoCount(payload, submittedCount){
   var count=payload&&payload.photo_count;
@@ -287,8 +310,10 @@ async function run(){
   if(caseRunPending)return;
   if(duplicateViews.length){E('uploadStatus').textContent='Replace flagged photos before retrying.';return}
   if(caseFiles.length<2){E('uploadStatus').textContent='Add at least 2 photos of the same board before analysis.';return}
+  if(pendingCaseId&&(!E('sameBoardConfirmation')||!E('sameBoardConfirmation').checked)){E('uploadStatus').textContent='A prior confirmation case is linked to these photographs. Confirm only if they show the same physical board, or start a new case.';return}
+  hideCaseRecovery();
   try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
-  var submittedFiles=caseFiles.slice();caseRunPending=true;
+  var submittedFiles=caseFiles.slice(),retryCaseId=pendingCaseId,outcomeUncertain=false;caseRunPending=true;
   var btn=E('analyzeCaseBtn');btn.disabled=true;if(E('caseItemKind'))E('caseItemKind').disabled=true;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=true;E('uploadStatus').textContent='SPIKE is verifying board identity before reconciling '+caseFiles.length+' views...';
   try{
     var fd=new FormData();submittedFiles.forEach(function(f){fd.append('files',f)});
@@ -299,6 +324,7 @@ async function run(){
     if(sell!=null&&sell>0)addField(fd,'current_sell_whole_value',sell);
     if(recovered!=null&&recovered>0)addField(fd,'full_recovery_value',recovered);
     if(minutes!=null&&minutes>=0)addField(fd,'full_minutes',minutes);
+    outcomeUncertain=true;
     var r=await fetch(API+'/analyze-case',{method:'POST',body:fd});
     var p;
     try{p=await r.json()}catch(_){p=null}
@@ -314,7 +340,7 @@ async function run(){
         tray();return;
       }
     }
-    if(!r.ok){clearPendingCase();throw new Error(caseUploadError(r.status,p));}
+    if(!r.ok){if(r.status>=400&&r.status<500&&![408,425,499].includes(r.status)){outcomeUncertain=false;clearPendingCase()}throw new Error(caseUploadError(r.status,p));}
     duplicateViews=[];tray();
     if(!p||typeof p!=='object')throw new Error('The server returned an unreadable result. No board report was accepted.');
     if(p.status==='error'||p.status==='limit_reached'||p.status==='temporarily_unavailable')throw new Error(caseUploadError(r.status,p));
@@ -360,10 +386,14 @@ async function run(){
     }
   }catch(e){
     clearPendingCase();
+    if(outcomeUncertain&&validCaseId(retryCaseId))pendingCaseId=retryCaseId;
     try{localStorage.removeItem(HANDOFF_KEY);window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:'case_analysis_failed'}}))}catch(_){}
-    if(E('predictionBox'))E('predictionBox').textContent='No verified combined report: '+e.message;
+    try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
+    if(E('predictionBox'))E('predictionBox').textContent=outcomeUncertain?'No verified combined report received. Check the server allowance before retrying.':'No verified combined report: '+e.message;
     ['recoveryBox','reasoningBox','lessonBox','blueprintBox','labBox','economicsBox'].forEach(function(id){if(E(id))E(id).textContent='Withheld: this case did not produce a verified combined report.'});
-    E('uploadStatus').textContent='Case analysis failed: '+e.message}finally{caseRunPending=false;btn.disabled=false;if(E('caseItemKind'))E('caseItemKind').disabled=false;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=false}
+    E('uploadStatus').textContent=outcomeUncertain?recoveryMessage():'Case analysis failed: '+e.message;
+    if(outcomeUncertain)showCaseRecovery();
+  }finally{caseRunPending=false;btn.disabled=false;if(E('caseItemKind'))E('caseItemKind').disabled=false;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=false}
 }
 function clearMissionState(){
   reportHeading(false);
@@ -398,11 +428,12 @@ function reset(){
 function install(){
   var a=E('boardImageA');if(!a)return;var s=a.closest('section');if(!s)return;
   ensureBreakdownPanel();
-  s.innerHTML='<h2>📷 SPIKE Multi-Photo Board Case</h2><p><b>One physical board, several views.</b> SPIKE verifies case identity first, then gives three separate answers: identity, recovery, and economics.</p><div class="side-box"><b>Fast batch:</b> Select 2–6 saved photos together.<br><input type="file" id="casePhotos" accept="image/*" multiple><button type="button" id="addCasePhotosBtn">＋ Add Selected Photos</button><br><br><b>Single-photo fallback:</b><br><input type="file" id="casePhoto" accept="image/*"><button type="button" id="addCasePhotoBtn">＋ Add One Photo</button><div id="caseTray" style="margin-top:12px"></div></div><p><label><input type="checkbox" id="sameBoardConfirmation"> I confirm every photo shows the same physical board (front, back, or close-up).</label><br><small>Use this when SPIKE is uncertain. It cannot override clear evidence of separate boards; the result is marked user-confirmed.</small></p><div class="scan-actions"><button type="button" id="analyzeCaseBtn">Verify & Analyze Board Case</button><button type="button" id="resetCaseBtn">Start New Board</button></div><p id="uploadStatus">Ready. Add 2–6 photos of one board.</p>';
+  s.innerHTML='<h2>📷 SPIKE Multi-Photo Board Case</h2><p><b>One physical board, several views.</b> SPIKE verifies case identity first, then gives three separate answers: identity, recovery, and economics.</p><div class="side-box"><b>Fast batch:</b> Select 2–6 saved photos together.<br><input type="file" id="casePhotos" accept="image/*" multiple><button type="button" id="addCasePhotosBtn">＋ Add Selected Photos</button><br><br><b>Single-photo fallback:</b><br><input type="file" id="casePhoto" accept="image/*"><button type="button" id="addCasePhotoBtn">＋ Add One Photo</button><div id="caseTray" style="margin-top:12px"></div></div><p><label><input type="checkbox" id="sameBoardConfirmation"> I confirm every photo shows the same physical board (front, back, or close-up).</label><br><small>Use this when SPIKE is uncertain. It cannot override clear evidence of separate boards; the result is marked user-confirmed.</small></p><div class="scan-actions"><button type="button" id="analyzeCaseBtn">Verify & Analyze Board Case</button><button type="button" id="resetCaseBtn">Start New Board</button></div><p id="uploadStatus" role="status">Ready. Add 2–6 photos of one board.</p><button type="button" id="caseCheckAllowanceBtn" hidden style="display:none">Check current allowance</button>';
   var choice=document.createElement('p');choice.innerHTML='<label>Item being inspected <select id="caseItemKind"><option value="auto">Whole board / automatic detection</option><option value="processor">Loose processor / CPU (I identified it)</option></select></label><br><small>Use processor mode for opened or damaged CPU packages. This records your identification and withholds board pricing.</small>';s.insertBefore(choice,E('casePhotos').closest('.side-box'));
   E('caseItemKind').onchange=clearPendingCase;
-  E('addCasePhotosBtn').onclick=addBatch;E('addCasePhotoBtn').onclick=addSingle;E('analyzeCaseBtn').onclick=run;E('resetCaseBtn').onclick=reset;tray();
+  E('addCasePhotosBtn').onclick=addBatch;E('addCasePhotoBtn').onclick=addSingle;E('analyzeCaseBtn').onclick=run;E('resetCaseBtn').onclick=reset;E('caseCheckAllowanceBtn').onclick=checkCaseAllowance;tray();
   var v=document.querySelector('.version-stamp');if(v)v.textContent='Harbor Rich Dashboard • SPIKE Case Tray v1.2 • Stop Merge / Keep Investigating'
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
+

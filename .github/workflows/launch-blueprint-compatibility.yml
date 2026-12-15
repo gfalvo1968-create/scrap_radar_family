@@ -17,4 +17,4 @@ jobs:
       - run: node tests/launch_duplicate_replacement.cjs
       - run: node tests/launch_case_report_views.cjs
       - run: node tests/launch_case_report_browser.cjs
-
+      - run: node tests/launch_interrupted_case.cjs
