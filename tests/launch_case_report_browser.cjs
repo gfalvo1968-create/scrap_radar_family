@@ -1,0 +1,58 @@
+/* Isolated browser fixture; no live API calls or private board photos. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {spawnSync}=require('node:child_process');
+const chrome=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync(x,['--version'],{encoding:'utf8'}).status===0);
+assert.ok(chrome,'A working Chromium/Chrome browser is required for this checkpoint');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'spike-report-browser-'));
+const file=path.join(temp,'fixture.html');
+const report=fs.readFileSync('board_case_report.js','utf8');
+const tests=`
+(async function(){
+ const check=(x,n)=>{if(!x)throw Error(n)};
+ const E=id=>document.getElementById(id);
+ const q=s=>Array.from(document.querySelectorAll(s));
+ const fixture=i=>{const c=document.createElement('canvas');c.width=180;c.height=110;const ctx=c.getContext('2d');ctx.fillStyle='rgb('+(20+i*30)+',65,40)';ctx.fillRect(0,0,180,110);ctx.fillStyle='white';ctx.fillText('SYNTHETIC '+i,30,50);return c.toDataURL('image/jpeg')};
+ const urls=Array.from({length:6},(_,i)=>fixture(i+1));
+ const payload={photo_count:6,views:urls.map((url,i)=>({view_number:i+1,board_blueprint:{available:true,image_url:url,component_index:[{number:i+1,label:'Synthetic detector candidate'}]}})),combined:{board_type:'Synthetic UI fixture',grade:'MEDIUM',same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}}};
+ const render=()=>window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blocked:false}}));
+ render();
+ await Promise.all(q('.case-photo').map(i=>i.decode()));
+ check(q('.case-map-card').length===6,'six report slots');
+ check(q('.case-photo').length===6,'six image elements');
+ check(q('.case-index-item').length===6,'six marker entries');
+ q('.case-photo').forEach((img,i)=>check(img.naturalWidth===180&&img.getAttribute('src')===urls[i],'decoded distinct image '+(i+1)));
+ q('.case-photo-button')[5].click();
+ check(E('case-photo-dialog').open,'dialog opens');
+ check(E('case-photo-dialog-title').textContent.includes('Photo 6'),'sixth photo label');
+ check(E('case-photo-dialog').querySelector('img').getAttribute('src')===urls[5],'correct enlarged photo');
+ E('case-photo-dialog').querySelector('button').click();
+ check(!E('case-photo-dialog').open,'close works');
+ payload.views[2].board_blueprint={available:false,message:'No safe detector region',component_index:[]};
+ payload.views[4].board_blueprint.image_url='https://example.invalid/unsafe.jpg';
+ render();
+ await Promise.all(q('.case-photo').map(i=>i.decode()));
+ check(q('.case-map-card').length===6,'unavailable views retain position');
+ check(q('.case-photo').length===4,'unsafe/unavailable image withheld');
+ check(q('.case-map-card')[2].textContent.includes('Photo 3 • Blueprint unavailable'),'missing photo message');
+ check(q('.case-map-card')[4].textContent.includes('Photo 5 • Blueprint unavailable'),'unsafe photo message');
+ check(q('.case-index-item').length===4,'no fabricated markers');
+ q('.case-photo-button')[3].click();
+ check(E('case-photo-dialog').open,'dialog reopens');
+ window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{blocked:true}}));
+ check(!E('case-photo-dialog').open&&E('boardCaseReport').hidden,'blocked case closes and hides report');
+ E('result').textContent='SPIKE_REPORT_BROWSER_PASS';
+})().catch(e=>document.getElementById('result').textContent='FAIL: '+e.message);
+`;
+try{
+ fs.writeFileSync(file,'<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><section><div id="blueprintBox"></div></section><pre id="result">PENDING</pre><script>var API="https://boardsensestaging-staging.up.railway.app";window.fetch=async()=>({ok:true,json:async()=>({metals:{}})});</script><script>'+report.replace(/<\/script/gi,'<\\/script')+'</script><script>'+tests+'</script></body></html>');
+ const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--window-size=390,844','--virtual-time-budget=10000','--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:45000,maxBuffer:10*1024*1024});
+ if(run.error)throw run.error;
+ assert.equal(run.status,0,run.stderr);
+ const result=run.stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];
+ assert.equal(result,'SPIKE_REPORT_BROWSER_PASS','Browser checks: '+result);
+ console.log('PASS: Chromium rendered six distinct synthetic JPEGs, opened and closed photo 6, withheld unavailable maps, and hid blocked reports');
+}finally{fs.rmSync(temp,{recursive:true,force:true})}

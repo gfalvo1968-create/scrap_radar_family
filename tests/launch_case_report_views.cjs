@@ -1,0 +1,54 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync('board_case_report.js','utf8');
+const context={API:'https://boardsensestaging-staging.up.railway.app',URL,window:{addEventListener(){}},document:{getElementById(){return null}}};
+vm.createContext(context);
+vm.runInContext(source.replace(/\}\)\(\);\s*$/, 'globalThis.test={photoViews,photoCard,wirePhotoMaps,blueprintUrl};})();'),context);
+const t=context.test,view=(i,url='data:image/jpeg;base64,YQ==')=>({view_number:i,board_blueprint:{available:true,image_url:url,component_index:[{number:i,label:'Detector candidate'}]}});
+const payload={views:Array.from({length:6},(_,i)=>view(i+1))};
+let views=t.photoViews(payload);
+assert.deepEqual(Array.from(views,v=>v.label),['Photo 1','Photo 2','Photo 3','Photo 4','Photo 5','Photo 6']);
+assert.equal(views.length,6);
+for(const [i,v] of Array.from(views).entries()){
+ const html=t.photoCard(v,i);
+ assert.match(html,/data:image\/jpeg;base64,YQ==/);
+ assert.doesNotMatch(html,/https:\/\/boardsensestaging-staging\.up\.railway\.appdata:/);
+ assert.match(html,new RegExp('Enlarge Photo '+(i+1)));
+}
+console.log('PASS: six report maps retain original order and embedded image sources');
+payload.views[2]={view_number:3,board_blueprint:{available:false,message:'No detector region',component_index:[{number:999}]}};
+payload.views[4]=view(5,'https://untrusted.example/map.png');
+views=t.photoViews(payload);
+assert.equal(views.length,6);
+assert.equal(views[2].url,null);
+assert.equal(views[2].items.length,0);
+assert.equal(views[4].url,null);
+assert.match(t.photoCard(views[2],2),/Photo 3 • Blueprint unavailable/);
+assert.doesNotMatch(t.photoCard(views[4],4),/<img/);
+assert.equal(t.blueprintUrl(view(1,'/Static/map.png').board_blueprint),context.API+'/Static/map.png');
+assert.equal(t.blueprintUrl(view(1,'/blueprints/map.png').board_blueprint),context.API+'/blueprints/map.png');
+for(const url of ['//elsewhere/map.png','/Static/../x.png','/Static//x.png','javascript:alert(1)','data:image/svg+xml;base64,YQ=='])
+ assert.equal(t.blueprintUrl(view(1,url).board_blueprint),null);
+console.log('PASS: missing and unsafe maps stay unavailable without fabricated markers or external requests');
+const listeners={};const image={src:'',alt:'',removeAttribute(name){this[name]=''}},title={textContent:''},closeButton={};
+const dialog={open:false,querySelector(s){return s==='img'?image:s==='h3'?title:closeButton;},showModal(){this.open=true},close(){this.open=false;listeners.close()},addEventListener(n,f){listeners[n]=f}};
+const missing={hidden:true};
+const thumb={complete:true,naturalWidth:50,addEventListener(n,f){listeners[n]=f}};
+const button={dataset:{view:'5'},hidden:false,querySelector(){return thumb},parentNode:{querySelector(){return missing}},addEventListener(n,f){listeners[n]=f}};
+t.wirePhotoMaps({querySelector(){return dialog},querySelectorAll(){return [button]}},views);
+listeners.click();
+assert.equal(dialog.open,true);
+assert.match(title.textContent,/Photo 6/);
+assert.equal(image.src,views[5].url);
+closeButton.onclick();
+assert.equal(dialog.open,false);
+assert.equal(image.src,'');
+listeners.error();
+assert.equal(button.hidden,true);assert.equal(missing.hidden,false);
+console.log('PASS: per-view enlarge/close handlers and broken-image fallback');
+assert.match(source,/case-photo-button:not\(\[hidden\]\)\{display:block/);
+assert.match(source,/case-enlarge,#case-photo-dialog\{display:none!important\}/);
+for(const path of ['board_sense_stageing.html','board_sense_case.html'])
+ assert.match(fs.readFileSync(path,'utf8'),/board_case_report\.js\?v=8/);
+console.log('PASS: both release wrappers load version 8; print retains image controls without zoom instructions');
