@@ -17,18 +17,29 @@ const tests=`
  const q=s=>Array.from(document.querySelectorAll(s));
  const fixture=i=>{const c=document.createElement('canvas');c.width=180;c.height=110;const ctx=c.getContext('2d');ctx.fillStyle='rgb('+(20+i*30)+',65,40)';ctx.fillRect(0,0,180,110);ctx.fillStyle='white';ctx.fillText('SYNTHETIC '+i,30,50);return c.toDataURL('image/jpeg')};
  const urls=Array.from({length:6},(_,i)=>fixture(i+1));
- const payload={photo_count:6,views:urls.map((url,i)=>({view_number:i+1,board_blueprint:{available:true,image_url:url,component_index:[{number:i+1,label:'Synthetic detector candidate'}]}})),combined:{board_type:'Synthetic UI fixture',grade:'MEDIUM',same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}}};
+ const payload={photo_count:6,views:urls.map((url,i)=>({view_number:i+1,board_blueprint:{available:true,image_url:url,coordinate_space:{kind:'source_image_pixels',width:360,height:220,preview_width:180,preview_height:110},component_index:[{number:i+1,label:'Synthetic detector candidate',detector_label:i===0||i===5?'Plated contact / keypad pad':'Solder joint',box:{x:36,y:22,w:72,h:44}}]}})),combined:{board_type:'Synthetic UI fixture',grade:'MEDIUM',same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}}};
  const render=()=>window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blocked:false}}));
  render();
  await Promise.all(q('.case-photo').map(i=>i.decode()));
  check(q('.case-map-card').length===6,'six report slots');
  check(q('.case-photo').length===6,'six image elements');
  check(q('.case-index-item').length===6,'six marker entries');
+ await new Promise(resolve=>setTimeout(resolve,10));
+ check(q('.case-map-card .case-au-box').length===2,'only two Au candidate markers');
+ check(q('.case-map-card .case-metal-overlay:not([hidden])').length===2,'aligned preview markers visible');
+ const mark=q('.case-map-card .case-au-box')[0],map=mark.closest('.case-map-wrap'),mr=mark.getBoundingClientRect(),ir=map.querySelector('img').getBoundingClientRect();
+ check(Math.abs((mr.left-ir.left)/ir.width-.1)<.015&&Math.abs((mr.top-ir.top)/ir.height-.1)<.015,'candidate aligns to source box');
+ check(!q('.case-map-card .case-au-label').some(x=>x.textContent.includes('Ag')),'no invented Ag label');
+
  q('.case-photo').forEach((img,i)=>check(img.naturalWidth===180&&img.getAttribute('src')===urls[i],'decoded distinct image '+(i+1)));
  q('.case-photo-button')[5].click();
  check(E('case-photo-dialog').open,'dialog opens');
  check(E('case-photo-dialog-title').textContent.includes('Photo 6'),'sixth photo label');
  check(E('case-photo-dialog').querySelector('img').getAttribute('src')===urls[5],'correct enlarged photo');
+ await E('case-photo-dialog').querySelector('img').decode();await new Promise(resolve=>setTimeout(resolve,10));
+ check(!E('case-photo-dialog').querySelector('.case-metal-overlay').hidden,'sixth photo enlargement retains Au? candidate');
+ check(E('case-photo-dialog').querySelector('.case-au-label').textContent==='Au? 6','enlarged marker belongs to selected view');
+
  E('case-photo-dialog').querySelector('button').click();
  check(!E('case-photo-dialog').open,'close works');
  payload.views[2].board_blueprint={available:false,message:'No safe detector region',component_index:[]};
@@ -54,5 +65,5 @@ try{
  assert.equal(run.status,0,run.stderr);
  const result=run.stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];
  assert.equal(result,'SPIKE_REPORT_BROWSER_PASS','Browser checks: '+result);
- console.log('PASS: Chromium rendered six distinct synthetic JPEGs, opened and closed photo 6, withheld unavailable maps, and hid blocked reports');
+ console.log('PASS: Chromium rendered six distinct synthetic JPEGs, opened and closed photo 6, withheld unavailable maps, verified aligned Au? contact markers, and hid blocked reports');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}
