@@ -51,6 +51,23 @@ const tests=`
  check(q('.case-map-card')[2].textContent.includes('Photo 3 • Blueprint unavailable'),'missing photo message');
  check(q('.case-map-card')[4].textContent.includes('Photo 5 • Blueprint unavailable'),'unsafe photo message');
  check(q('.case-index-item').length===4,'no fabricated markers');
+ // Reference fallback should restore all six image slots, not manufacture a blueprint.
+ for(const i of [2,4])payload.views[i].board_blueprint={available:false,delivery_mode:'inline_reference_no_store',
+  image_url:urls[i],marker_count:0,component_index:[],board_region_guard:{active:true},message:'Outline withheld',
+  coordinate_space:{kind:'source_image_pixels',width:180,height:110,preview_width:180,preview_height:110}};
+ render();
+ await Promise.all(q('.case-photo').map(i=>i.decode()));
+ check(q('.case-photo').length===6,'six previews including two unmarked references');
+ check(q('.case-index-item').length===4,'reference has no index or invented markers');
+ for(const i of [2,4]){
+  const card=q('.case-map-card')[i];
+  check(card.textContent.includes('Blueprint unavailable — unmarked reference'),'reference label '+i);
+  check(!card.querySelector('.case-au-box'),'reference has no metal marker');
+  card.querySelector('button').click();
+  check(E('case-photo-dialog-title').textContent.includes('Unmarked reference'),'reference dialog label');
+  check(E('case-photo-dialog').querySelector('img').getAttribute('src')===urls[i],'original reference order');
+  E('case-photo-dialog').querySelector('button').click();
+ }
  q('.case-photo-button')[3].click();
  check(E('case-photo-dialog').open,'dialog reopens');
  window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{blocked:true}}));

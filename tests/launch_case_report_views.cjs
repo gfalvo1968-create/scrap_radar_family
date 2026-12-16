@@ -50,8 +50,8 @@ console.log('PASS: per-view enlarge/close handlers and broken-image fallback');
 assert.match(source,/case-photo-button:not\(\[hidden\]\)\{display:block/);
 assert.match(source,/case-enlarge,#case-photo-dialog\{display:none!important\}/);
 for(const path of ['board_sense_stageing.html','board_sense_case.html'])
- assert.match(fs.readFileSync(path,'utf8'),/board_case_report\.js\?v=9/);
-console.log('PASS: both release wrappers load version 9; print retains image controls without zoom instructions');
+ assert.match(fs.readFileSync(path,'utf8'),/board_case_report\.js\?v=10/);
+console.log('PASS: both release wrappers load version 10; print retains image controls without zoom instructions');
 
 const contactView=view(1);
 contactView.board_blueprint.coordinate_space={kind:'source_image_pixels',width:360,height:220,preview_width:180,preview_height:110};
@@ -76,3 +76,18 @@ t.syncAuOverlay({complete:true,naturalWidth:181,naturalHeight:110},ov,cv);assert
 contactView.board_blueprint.coordinate_space.preview_height=100;
 assert.equal(t.auCandidates(t.photoViews({views:[contactView]})[0]).length,0);
 console.log('PASS: Au? marks only detector-identified contact regions, scales coordinates, and withholds mismatched previews; Ag is not fabricated');
+
+const rawRef={available:false,delivery_mode:'inline_reference_no_store',image_url:'data:image/jpeg;base64,YQ==',
+ marker_count:0,component_index:[],board_region_guard:{active:true},message:'Outline withheld',
+ coordinate_space:{kind:'source_image_pixels',width:1200,height:1600,preview_width:900,preview_height:1200}};
+let ref=t.photoViews({views:[{view_number:1,board_blueprint:rawRef}]})[0];
+assert.equal(ref.reference,true);assert.equal(ref.items.length,0);assert.equal(t.auCandidates(ref).length,0);
+assert.match(t.photoCard(ref,0),/Blueprint unavailable — unmarked reference/);
+assert.match(t.photoCard(ref,0),/No Au or Ag locations marked/);
+assert.match(t.photoCard(ref,0),/<img/);
+for(const change of [{marker_count:1},{component_index:[{number:1}]},{image_url:'https://example.invalid/photo.jpg'},
+ {coordinate_space:{kind:'source_image_pixels',width:1200,height:1600,preview_width:1200,preview_height:900}},
+ {board_region_guard:{active:false}}]){
+ const invalid=t.photoViews({views:[{board_blueprint:{...rawRef,...change}}]})[0];assert.equal(invalid.url,null);
+}
+console.log('PASS: bounded unmarked references remain visibly unavailable as blueprints; unsafe references and invented markers are rejected');

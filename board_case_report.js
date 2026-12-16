@@ -22,11 +22,23 @@ function blueprintUrl(b){
   if(!/^\/(?:Static|blueprints)\/[A-Za-z0-9_./-]+\.(?:jpe?g|png|webp)$/i.test(raw)||raw.includes('..')||raw.includes('//'))return null;
   try{var origin=new URL(API);if(origin.protocol!=='https:'||origin.port||origin.username||origin.password||!['boardsense.scrapradarfamily.com','boardsense-stageing.up.railway.app','boardsensestaging-staging.up.railway.app'].includes(origin.hostname))return null;return new URL(raw,origin.origin).href}catch(_){return null}
 }
+// An outline failure may carry a server-generated, unmarked reference. It is
+// not a blueprint, may never carry a component index, and has no external URL.
+function referenceUrl(b){
+  if(!b||b.available!==false||b.delivery_mode!=='inline_reference_no_store'||b.marker_count!==0||
+    !Array.isArray(b.component_index)||b.component_index.length||!b.board_region_guard||b.board_region_guard.active!==true||
+    typeof b.image_url!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image_url))return null;
+  var c=b.coordinate_space;
+  if(!c||c.kind!=='source_image_pixels'||![c.width,c.height,c.preview_width,c.preview_height].every(function(n){return Number.isSafeInteger(n)&&n>0})||
+    Math.max(c.width,c.height)>1600||Math.max(c.preview_width,c.preview_height)>1200||
+    Math.abs(c.preview_width/c.width-c.preview_height/c.height)>Math.max(1/c.width,1/c.height))return null;
+  return b.image_url;
+}
 function photoViews(p){
   var views=Array.isArray(p.views)?p.views:[];
   if(views.length)return views.slice(0,6).map(function(v,i){
-    var b=v&&v.board_blueprint||{},url=blueprintUrl(b);
-    return {label:'Photo '+(i+1),blueprint:b,url:url,items:url&&Array.isArray(b.component_index)?b.component_index:[]};
+    var b=v&&v.board_blueprint||{},map=blueprintUrl(b),reference=map?null:referenceUrl(b);
+    return {label:'Photo '+(i+1),blueprint:b,url:map||reference,reference:!!reference,items:map&&Array.isArray(b.component_index)?b.component_index:[]};
   });
   var b=sourceBlueprint(p),url=blueprintUrl(b);
   return url?[{label:'Selected board view',blueprint:b,url:url,items:Array.isArray(b.component_index)?b.component_index:[]}]:[];
@@ -35,7 +47,7 @@ function photoViews(p){
 // guesses made by the browser. Silver-colored solder is not evidence of Ag.
 function auCandidates(v){
   var b=v&&v.blueprint||{},c=b.coordinate_space;
-  if(!v||!v.url||!c||c.kind!=='source_image_pixels'||![c.width,c.height,c.preview_width,c.preview_height].every(function(n){return Number.isSafeInteger(n)&&n>0}))return [];
+  if(!v||!v.url||v.reference||!c||c.kind!=='source_image_pixels'||![c.width,c.height,c.preview_width,c.preview_height].every(function(n){return Number.isSafeInteger(n)&&n>0}))return [];
   // The backend resizes the source proportionally (allow one preview pixel of rounding).
   if(Math.abs(c.preview_width/c.width-c.preview_height/c.height)>Math.max(1/c.width,1/c.height))return [];
   return (v.items||[]).filter(function(r){
@@ -61,9 +73,9 @@ function syncAuOverlay(image,overlay,v){
   overlay.hidden=!(c&&auCandidates(v).length&&image.complete&&image.naturalWidth===c.preview_width&&image.naturalHeight===c.preview_height);
 }
 function photoCard(v,i){
-  var unavailable='<p class="case-note case-map-unavailable"'+(v.url?' hidden':'')+'>'+esc(v.url?'Blueprint image could not be loaded.':v.blueprint.message||'No safe detector-supported blueprint for this photo.')+'</p>';
-  return '<div class="case-card case-map-card"><b>'+esc(v.label)+(v.url?' • '+v.items.length+' numbered regions':' • Blueprint unavailable')+'</b><br>'+
-    (v.url?'<button type="button" class="case-photo-button" data-view="'+i+'" aria-label="Enlarge '+esc(v.label)+'"><span class="case-map-wrap"><img class="case-photo" src="'+esc(v.url)+'" alt="'+esc(v.label)+' with numbered detected regions"><span class="case-metal-overlay" aria-hidden="true" hidden>'+auOverlay(v)+'</span></span><span class="case-enlarge">Click to enlarge</span></button><p class="case-note case-metal-note">'+(auCandidates(v).length?'Au? '+auCandidates(v).length+' detector-supported contact candidate(s); composition unverified.':'Au: no supported contact location to mark.')+' Ag: not established by this photo.</p>':'')+unavailable+'</div>';
+  var unavailable='<p class="case-note case-map-unavailable"'+(v.url?' hidden':'')+'>'+esc(v.url?'Preview image could not be loaded.':v.blueprint.message||'No safe detector-supported blueprint for this photo.')+'</p>';
+  return '<div class="case-card case-map-card"><b>'+esc(v.label)+(v.reference?' • Blueprint unavailable — unmarked reference':v.url?' • '+v.items.length+' numbered regions':' • Blueprint unavailable')+'</b><br>'+
+    (v.url?'<button type="button" class="case-photo-button" data-view="'+i+'" aria-label="Enlarge '+esc(v.label)+'"><span class="case-map-wrap"><img class="case-photo" src="'+esc(v.url)+'" alt="'+esc(v.label)+(v.reference?' unmarked reference':' with numbered detected regions')+'"><span class="case-metal-overlay" aria-hidden="true" hidden>'+auOverlay(v)+'</span></span><span class="case-enlarge">Click to enlarge</span></button><p class="case-note case-metal-note">'+(v.reference?esc(v.blueprint.message||'PCB outline not verified.')+' No Au or Ag locations marked.':(auCandidates(v).length?'Au? '+auCandidates(v).length+' detector-supported contact candidate(s); composition unverified.':'Au: no supported contact location to mark.')+' Ag: not established by this photo.')+'</p>':'')+unavailable+'</div>';
 }
 function closePhotoDialog(){var dialog=E('case-photo-dialog');if(dialog&&dialog.open)dialog.close()}
 function wirePhotoMaps(box,views){
@@ -79,7 +91,7 @@ function wirePhotoMaps(box,views){
     if(thumb.complete&&!thumb.naturalWidth){btn.hidden=true;missing.hidden=false}
     btn.addEventListener('click',function(){
       var v=views[Number(btn.dataset.view)];if(!v||!v.url||btn.hidden)return;
-      activeView=v;title.textContent=v.label+' • Numbered detector map';if(dialogOverlay){dialogOverlay.hidden=true;dialogOverlay.innerHTML=auOverlay(v)}image.src=v.url;image.alt=v.label+' enlarged detector map';syncAuOverlay(image,dialogOverlay,v);
+      activeView=v;title.textContent=v.label+(v.reference?' • Unmarked reference (blueprint unavailable)':' • Numbered detector map');if(dialogOverlay){dialogOverlay.hidden=true;dialogOverlay.innerHTML=auOverlay(v)}image.src=v.url;image.alt=v.label+(v.reference?' enlarged unmarked reference':' enlarged detector map');syncAuOverlay(image,dialogOverlay,v);
       if(typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();
     });
   });
@@ -112,7 +124,7 @@ function render(p){var box=ensure();if(!box)return;closePhotoDialog();active=p;v
 var image=views.length?views.map(photoCard).join(''):'<div class="case-card">No safe numbered blueprint available for these photos.</div>';
 box.hidden=false;box.innerHTML='<div class="case-head"><div><div class="case-kicker">SCRAP RADAR FAMILY • BOARD SENSE CASE</div><h2>'+esc(title)+'</h2><span>Grade '+esc(d.grade||'unresolved')+' • Identity '+esc(d.confidence==null?'unavailable':d.confidence+'%')+' • Observed-feature score '+esc(d.score==null?'unavailable':d.score)+'</span></div><button type="button" id="case-print">Print / Save PDF</button></div>'+
 '<div class="case-grid"><div class="case-card"><b>Board identity</b><br>'+esc(title)+'<br>Same-board check: '+esc((d.same_board_verification||{}).status||'not supplied')+'<br>Condition: '+esc((d.condition_and_harvest||{}).condition||'not assessed')+'</div><div class="case-card"><b>What the photo shows</b><br>'+items.length+' numbered detector regions across the shown views<br>'+esc(Array.from(new Set(d.recovery_signals||[])).slice(0,5).join(' • ')||'No recovery signals supplied')+'</div><div class="case-card"><b>Suggested buyer category</b><br>'+esc(boardId||(/motherboard|computer mainboard/i.test(title)?'Motherboard buyer quote needed':'Choose a category below'))+'<br>Confirm or correct it in the value worksheet.</div></div>'+
-'<h3>Numbered board map</h3><p class="case-note">Each photo is a view of the same board. Markers are local to their photo; repeated parts are not counted twice for value. Au? labels locate detector-supported contact candidates only; they do not establish gold plating, silver (Ag), or measured metal content. A missing map is shown as unavailable.</p><div class="case-grid">'+image+'</div><div class="case-index">'+views.map(function(v){return v.items.map(function(x){return '<div class="case-index-item"><span class="case-number">'+esc(x.number)+'</span><b>'+esc(v.label)+': '+esc(x.label)+'</b><br><span class="case-note">'+(x.confidence!=null?'Detector '+esc(x.confidence)+'% • ':'')+esc(x.context_guard||x.geometry_guard||'Visible component candidate; composition not assayed.')+'</span></div>'}).join('')}).join('')+'</div>'+
+'<h3>Numbered board map</h3><p class="case-note">Each photo is a view of the same board. Markers are local to their photo; repeated parts are not counted twice for value. Au? labels locate detector-supported contact candidates only; they do not establish gold plating, silver (Ag), or measured metal content. A withheld map may show an unmarked reference photo for inspection; it is not a verified blueprint.</p><div class="case-grid">'+image+'</div><div class="case-index">'+views.map(function(v){return v.items.map(function(x){return '<div class="case-index-item"><span class="case-number">'+esc(x.number)+'</span><b>'+esc(v.label)+': '+esc(x.label)+'</b><br><span class="case-note">'+(x.confidence!=null?'Detector '+esc(x.confidence)+'% • ':'')+esc(x.context_guard||x.geometry_guard||'Visible component candidate; composition not assayed.')+'</span></div>'}).join('')}).join('')+'</div>'+
 '<h3>Whole-board value worksheet</h3><p class="case-note"><b>Estimated value — not an exact price.</b> Buyer payout depends on grade, weight, condition, location and the quote available at sale.</p><div class="case-grid"><div class="case-card"><label>Buyer board category<select id="case-category"><option value="">Choose buyer category</option>'+CATEGORIES.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===boardId?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</select></label><span class="case-note">Original make and model are optional. Choose the buyer category using the board and any known origin; buyer acceptance remains unconfirmed. SPIKE’s visual recovery grade is separate from this sale category.</span><label>Board weight (grams)<input id="case-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter scale weight"></label><span class="case-note">Weight may be added after the photo scan.</span></div><div class="case-card"><label><span id="case-price-label">Buyer price for '+esc(boardId||'selected board')+' ($/lb)</span><input id="case-price" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter a price" value="'+(price==null?'':price)+'"></label><span class="case-note" id="case-price-note">'+priceNote(boardId)+'</span></div><div class="case-card"><b>Estimated gross sale whole — not an exact price</b><br><span class="case-total" id="case-value"></span><br><span class="case-note" id="case-basis"></span></div></div>'+
 '<h3>Selective and deeper recovery</h3><div class="case-grid">'+(['SELL WHOLE','SELECTIVE HARVEST','DEEPER RECOVERY'].map(function(name){var x=pathRows.find(function(row){return row&&String(row.path||'').toUpperCase()===name});return '<div class="case-card"><b>'+name+' • ESTIMATED VALUE</b><br>'+(x&&x.status!=='needs_value'&&x.net_value!=null?'Entered-value comparison: '+cash(x.net_value):'No measured yield / buyer offer entered')+'<br><span class="case-note">'+(name==='SELL WHOLE'?'Board weight × board-grade buyer price.':name==='SELECTIVE HARVEST'?'Parts payout + remaining board payout − costs.':'Recovered payout + residual payout − costs; assay and refiner terms matter.')+'</span></div>'}).join(''))+'</div>'+
 '<h3>Scrap Radar metal market context</h3><div id="case-market">Loading market data…</div><p class="case-note">This is a working board report. Detector markers identify areas to inspect. Quotes and measured weights support dollar totals; the recovery score is not a dollar amount. Print while this case is open; uploaded photos are not saved in this browser report.</p>';
