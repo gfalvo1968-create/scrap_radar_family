@@ -18,3 +18,5 @@ jobs:
       - run: node tests/launch_case_report_views.cjs
       - run: node tests/launch_case_report_browser.cjs
       - run: node tests/launch_interrupted_case.cjs
+      - run: node tests/launch_protected_recovery.cjs
+      - run: node tests/launch_protected_recovery_browser.cjs

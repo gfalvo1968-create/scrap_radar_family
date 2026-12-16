@@ -5,12 +5,52 @@ var caseRunPending=false;
 var duplicateViews=[];
 var pendingCaseId=null;
 var caseRecoveryEpoch=0;
-function hideCaseRecovery(){caseRecoveryEpoch++;var b=E('caseCheckAllowanceBtn');if(b){b.hidden=true;b.disabled=false;if(b.style)b.style.display='none'}}
-function showCaseRecovery(){var b=E('caseCheckAllowanceBtn');if(b){b.hidden=false;b.disabled=false;if(b.style)b.style.display=''}}
-function clearPendingCase(){pendingCaseId=null;hideCaseRecovery();if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;}
-function recoveryMessage(){return 'Connection or response interrupted. No verified report received. The server may still be processing or may have completed the case. Your photos are retained. Check your allowance before retrying.'}
+var protectedReceipt=null;
+var protectedUncertain=false;
+var recoveryInFlight=false;
+var RECOVERY_STAGING_API='https://boardsensestaging-staging.up.railway.app';
+function protectedRecoveryEnabled(){return window.__boardSenseProtectedRecoveryStaging===true&&API===RECOVERY_STAGING_API}
+function newProtectedReceipt(count){
+  if(!window.crypto||typeof window.crypto.getRandomValues!=='function')throw Error('Secure report recovery is unavailable in this browser. No analysis submitted.');
+  var bytes=window.crypto.getRandomValues(new Uint8Array(32));
+  return {value:Array.from(bytes,function(x){return x.toString(16).padStart(2,'0')}).join(''),count:count};
+}
+function recoveryButton(visible){var b=E('caseRecoverReportBtn');if(b){b.hidden=!visible;b.disabled=false;if(b.style)b.style.display=visible?'':'none'}}
+function hideCaseRecovery(){caseRecoveryEpoch++;recoveryButton(false);var b=E('caseCheckAllowanceBtn');if(b){b.hidden=true;b.disabled=false;if(b.style)b.style.display='none'}}
+function showCaseRecovery(){recoveryButton(!!(protectedReceipt&&protectedUncertain&&protectedRecoveryEnabled()));var b=E('caseCheckAllowanceBtn');if(b){b.hidden=false;b.disabled=false;if(b.style)b.style.display=''}}
+function clearPendingCase(keepReceipt){pendingCaseId=null;hideCaseRecovery();if(keepReceipt!==true){protectedReceipt=null;protectedUncertain=false}if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;}
+function recoveryMessage(){return 'Connection or response interrupted. No verified report received. The server may still be processing or may have completed the case. Your photos are retained. '+(protectedReceipt&&protectedUncertain?'Use Recover completed report without resubmitting photos, or check your allowance.':'Check your allowance before retrying.')}
+async function recoverCaseReport(){
+  var button=E('caseRecoverReportBtn');
+  if(caseRunPending||recoveryInFlight||!button||button.hidden||button.disabled||!protectedRecoveryEnabled()||!protectedReceipt||!protectedUncertain)return;
+  var epoch=++caseRecoveryEpoch,receipt=protectedReceipt;
+  var allowanceButton=E('caseCheckAllowanceBtn');if(allowanceButton)allowanceButton.disabled=false;
+  var controller=typeof AbortController==='function'?new AbortController():null;
+  var timer=controller?setTimeout(function(){controller.abort()},15000):null;
+  recoveryInFlight=true;button.disabled=true;
+  E('uploadStatus').textContent='Recovering the completed report without resubmitting photographs…';
+  try{
+    var options={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({receipt:receipt.value}),cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',credentials:'omit'};
+    if(controller)options.signal=controller.signal;
+    var r=await fetch(RECOVERY_STAGING_API+'/recover-case',options);
+    if(epoch!==caseRecoveryEpoch)return;
+    if(!r.ok){
+      E('uploadStatus').textContent=r.status===404?'No completed report is available yet. It may still be processing or the 15-minute recovery window may have expired. Do not resubmit automatically.':r.status===429?'Recovery request limit reached. Wait at least one minute and try Recover completed report again.':'Report recovery temporarily unavailable. Your photos and receipt are retained; try again when connected.';
+      return;
+    }
+    var p=await r.json();
+    if(epoch!==caseRecoveryEpoch)return;
+    if(!p||p.status!=='success'||p.mode!=='same_board_multi_photo'||p.allowance_consumed!==true||!p.combined||p.combined.status==='case_identity_failed'||p.combined.status==='case_identity_clarification'||(p.combined.same_board_verification||{}).block_reconciliation)throw Error('Unverified recovery response');
+    verifiedPhotoCount(p,receipt.count);
+    if(p.views.some(function(v,i){return !v||v.view_number!==i+1}))throw Error('Invalid recovery view order');
+    renderCompletedCase(p,'auto',receipt.count);
+    clearPendingCase();
+    E('uploadStatus').textContent='Completed report restored. No new analysis or additional allowance deduction. '+E('uploadStatus').textContent;
+  }catch(_){if(epoch===caseRecoveryEpoch)E('uploadStatus').textContent='Unable to restore a verified report. Your photos and receipt are retained; check the connection and try recovery again.'}
+  finally{if(timer!==null)clearTimeout(timer);recoveryInFlight=false;if(epoch===caseRecoveryEpoch)button.disabled=false}
+}
 async function checkCaseAllowance(){
-  var button=E('caseCheckAllowanceBtn');if(caseRunPending||!button||button.hidden||button.disabled)return;
+  var button=E('caseCheckAllowanceBtn');if(caseRunPending||recoveryInFlight||!button||button.hidden||button.disabled)return;
   var epoch=caseRecoveryEpoch,controller=typeof AbortController==='function'?new AbortController():null;
   var timer=controller?setTimeout(function(){controller.abort()},5000):null;
   button.disabled=true;E('uploadStatus').textContent='Checking current allowance without resubmitting photographs…';
@@ -22,7 +62,7 @@ async function checkCaseAllowance(){
     var text;
     if(u.reason==='authorized_tester_bypass')text='Tester access is active. This does not establish the public allowance or whether the interrupted request finished. No report received.';
     else if(!Number.isSafeInteger(u.used_today)||!Number.isSafeInteger(u.limit)||!Number.isSafeInteger(u.remaining)||u.used_today<0||u.limit<0||u.remaining<0||u.remaining!==Math.max(0,u.limit-u.used_today))throw Error('Allowance unavailable');
-    else if(u.remaining===0)text='The server currently reports '+u.used_today+' of '+u.limit+' used. No report received; do not submit again while your allowance is exhausted. Automatic recovery of a completed but undelivered report is not available.';
+    else if(u.remaining===0)text='The server currently reports '+u.used_today+' of '+u.limit+' used. No report received; do not submit again while your allowance is exhausted. '+(protectedReceipt&&protectedUncertain?'Use Recover completed report to try retrieving the original without another charge.':'Automatic recovery of a completed but undelivered report is not available.');
     else text='The server currently reports '+u.remaining+' of '+u.limit+' available. An interrupted request may still finish or reserve capacity for up to 15 minutes. '+(pendingCaseId?'The prior confirmation case is retained; after checking completion, explicitly confirm again only if these are the same photos of one physical board.':'Wait for the prior request to settle before starting another case.');
     E('uploadStatus').textContent=text;
   }catch(_){if(epoch===caseRecoveryEpoch)E('uploadStatus').textContent='Unable to verify your allowance. Do not assume no deduction. Your photos are retained; check again when the connection returns.'}
@@ -307,7 +347,8 @@ function caseUploadError(status,payload){
   return supplied||'Case request failed (HTTP '+status+'). No verified report was produced.';
 }
 async function run(){
-  if(caseRunPending)return;
+  if(caseRunPending||recoveryInFlight)return;
+  if(protectedUncertain&&protectedReceipt){E('uploadStatus').textContent='Recover the previous report before starting another analysis. To deliberately abandon this receipt, choose Start New Board.';return}
   if(duplicateViews.length){E('uploadStatus').textContent='Replace flagged photos before retrying.';return}
   if(caseFiles.length<2){E('uploadStatus').textContent='Add at least 2 photos of the same board before analysis.';return}
   if(pendingCaseId&&(!E('sameBoardConfirmation')||!E('sameBoardConfirmation').checked)){E('uploadStatus').textContent='A prior confirmation case is linked to these photographs. Confirm only if they show the same physical board, or start a new case.';return}
@@ -324,8 +365,14 @@ async function run(){
     if(sell!=null&&sell>0)addField(fd,'current_sell_whole_value',sell);
     if(recovered!=null&&recovered>0)addField(fd,'full_recovery_value',recovered);
     if(minutes!=null&&minutes>=0)addField(fd,'full_minutes',minutes);
+    var options={method:'POST',body:fd};
+    if(itemKind==='auto'&&protectedRecoveryEnabled()){
+      if(!protectedReceipt)protectedReceipt=newProtectedReceipt(submittedFiles.length);
+      options.headers={'x-board-sense-recovery-receipt':protectedReceipt.value};
+      options.redirect='error';options.referrerPolicy='no-referrer';options.cache='no-store';
+    }
     outcomeUncertain=true;
-    var r=await fetch(API+'/analyze-case',{method:'POST',body:fd});
+    var r=await fetch(API+'/analyze-case',options);
     var p;
     try{p=await r.json()}catch(_){p=null}
     if(r.status===422&&p&&p.status==='duplicate_photos'&&p.allowance_consumed===false&&Array.isArray(p.replace_views)){
@@ -345,17 +392,31 @@ async function run(){
     if(!p||typeof p!=='object')throw new Error('The server returned an unreadable result. No board report was accepted.');
     if(p.status==='error'||p.status==='limit_reached'||p.status==='temporarily_unavailable')throw new Error(caseUploadError(r.status,p));
     if(p.mode==='multi_photo_identity_blocked'){
-      clearPendingCase();clearMissionState();
+      clearPendingCase(true);clearMissionState();
       var gate=p.combined&&p.combined.same_board_verification;
       if(p.photo_count!==submittedFiles.length||p.allowance_consumed!==false||!Array.isArray(p.views)||p.views.length!==0||!gate||gate.block_reconciliation!==true)throw new Error('Invalid paused case response. No report accepted.');
-      if(identityBlockKind(gate)==='clarification'&&validCaseId(p.case_id))pendingCaseId=p.case_id;
+      if(identityBlockKind(gate)==='clarification'&&validCaseId(p.case_id)){pendingCaseId=p.case_id;protectedUncertain=false}else{protectedReceipt=null;protectedUncertain=false}
       if(E('predictionBox'))E('predictionBox').innerHTML=identityHTML(p.combined);
       if(E('componentBreakdownBox'))E('componentBreakdownBox').textContent='Withheld pending verified board identity.';
       E('uploadStatus').textContent=pendingCaseId?'Case paused. No allowance deducted. Confirm only if every photo shows the same physical board, then analyze again.':'Case stopped. No allowance deducted. Start a new case or correct the photos.';
       return;
     }
+    renderCompletedCase(p,itemKind,submittedFiles.length);
     clearPendingCase();
-    var confirmedPhotoCount=verifiedPhotoCount(p,submittedFiles.length);
+  }catch(e){
+    clearPendingCase(outcomeUncertain);
+    protectedUncertain=!!(outcomeUncertain&&protectedReceipt);
+    if(outcomeUncertain&&validCaseId(retryCaseId))pendingCaseId=retryCaseId;
+    try{localStorage.removeItem(HANDOFF_KEY);window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:'case_analysis_failed'}}))}catch(_){}
+    try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
+    if(E('predictionBox'))E('predictionBox').textContent=outcomeUncertain?'No verified combined report received. Use the recovery controls before retrying.':'No verified combined report: '+e.message;
+    ['recoveryBox','reasoningBox','lessonBox','blueprintBox','labBox','economicsBox'].forEach(function(id){if(E(id))E(id).textContent='Withheld: this case did not produce a verified combined report.'});
+    E('uploadStatus').textContent=outcomeUncertain?recoveryMessage():'Case analysis failed: '+e.message;
+    if(outcomeUncertain)showCaseRecovery();
+  }finally{caseRunPending=false;btn.disabled=false;if(E('caseItemKind'))E('caseItemKind').disabled=false;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=false}
+}
+function renderCompletedCase(p,itemKind,submittedCount){
+    var confirmedPhotoCount=verifiedPhotoCount(p,submittedCount);
     if(itemKind==='processor'&&(!p.combined||p.combined.status!=='component_inspection'))throw new Error('Processor mode was not confirmed by the server. Reload and retry; no board valuation is shown.');
     reportHeading(p.combined&&p.combined.status==='component_inspection');
     var d=p.combined||{},idg=d.same_board_verification||{},identityBlocked=d.status==='case_identity_failed'||d.status==='case_identity_clarification'||idg.block_reconciliation,objectBlocked=!pcbGate(d).confirmed,blocked=identityBlocked||objectBlocked;
@@ -384,16 +445,6 @@ async function run(){
       var mr=d.multi_board_material_report||{};
       E('uploadStatus').textContent=identityBlocked?(identityBlockKind(idg)==='multiple'?(mr.status==='SEPARATE_REPORTS_READY'?'Case split: '+safe(mr.board_count)+' separate board reports ready. No identities or values were combined.':'Case stopped: evidence of separate boards in a frame or across views. Review the flagged photos.'):'Case paused: same-board identity is uncertain. Confirm it above if every photo is the same physical board, then analyze again.'):(idg.status==='OPERATOR_CONFIRMED_SAME_BOARD'?'User-confirmed same board. Analysis complete with limited identity confidence.':'Board identity checked. Three-answer board case complete.');
     }
-  }catch(e){
-    clearPendingCase();
-    if(outcomeUncertain&&validCaseId(retryCaseId))pendingCaseId=retryCaseId;
-    try{localStorage.removeItem(HANDOFF_KEY);window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:'case_analysis_failed'}}))}catch(_){}
-    try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
-    if(E('predictionBox'))E('predictionBox').textContent=outcomeUncertain?'No verified combined report received. Check the server allowance before retrying.':'No verified combined report: '+e.message;
-    ['recoveryBox','reasoningBox','lessonBox','blueprintBox','labBox','economicsBox'].forEach(function(id){if(E(id))E(id).textContent='Withheld: this case did not produce a verified combined report.'});
-    E('uploadStatus').textContent=outcomeUncertain?recoveryMessage():'Case analysis failed: '+e.message;
-    if(outcomeUncertain)showCaseRecovery();
-  }finally{caseRunPending=false;btn.disabled=false;if(E('caseItemKind'))E('caseItemKind').disabled=false;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=false}
 }
 function clearMissionState(){
   reportHeading(false);
@@ -428,10 +479,10 @@ function reset(){
 function install(){
   var a=E('boardImageA');if(!a)return;var s=a.closest('section');if(!s)return;
   ensureBreakdownPanel();
-  s.innerHTML='<h2>📷 SPIKE Multi-Photo Board Case</h2><p><b>One physical board, several views.</b> SPIKE verifies case identity first, then gives three separate answers: identity, recovery, and economics.</p><div class="side-box"><b>Fast batch:</b> Select 2–6 saved photos together.<br><input type="file" id="casePhotos" accept="image/*" multiple><button type="button" id="addCasePhotosBtn">＋ Add Selected Photos</button><br><br><b>Single-photo fallback:</b><br><input type="file" id="casePhoto" accept="image/*"><button type="button" id="addCasePhotoBtn">＋ Add One Photo</button><div id="caseTray" style="margin-top:12px"></div></div><p><label><input type="checkbox" id="sameBoardConfirmation"> I confirm every photo shows the same physical board (front, back, or close-up).</label><br><small>Use this when SPIKE is uncertain. It cannot override clear evidence of separate boards; the result is marked user-confirmed.</small></p><div class="scan-actions"><button type="button" id="analyzeCaseBtn">Verify & Analyze Board Case</button><button type="button" id="resetCaseBtn">Start New Board</button></div><p id="uploadStatus" role="status">Ready. Add 2–6 photos of one board.</p><button type="button" id="caseCheckAllowanceBtn" hidden style="display:none">Check current allowance</button>';
+  s.innerHTML='<h2>📷 SPIKE Multi-Photo Board Case</h2><p><b>One physical board, several views.</b> SPIKE verifies case identity first, then gives three separate answers: identity, recovery, and economics.</p><div class="side-box"><b>Fast batch:</b> Select 2–6 saved photos together.<br><input type="file" id="casePhotos" accept="image/*" multiple><button type="button" id="addCasePhotosBtn">＋ Add Selected Photos</button><br><br><b>Single-photo fallback:</b><br><input type="file" id="casePhoto" accept="image/*"><button type="button" id="addCasePhotoBtn">＋ Add One Photo</button><div id="caseTray" style="margin-top:12px"></div></div><p><label><input type="checkbox" id="sameBoardConfirmation"> I confirm every photo shows the same physical board (front, back, or close-up).</label><br><small>Use this when SPIKE is uncertain. It cannot override clear evidence of separate boards; the result is marked user-confirmed.</small></p><div class="scan-actions"><button type="button" id="analyzeCaseBtn">Verify & Analyze Board Case</button><button type="button" id="resetCaseBtn">Start New Board</button></div><p id="uploadStatus" role="status">Ready. Add 2–6 photos of one board.</p><button type="button" id="caseCheckAllowanceBtn" hidden style="display:none">Check current allowance</button> <button type="button" id="caseRecoverReportBtn" hidden style="display:none">Recover completed report</button>';
   var choice=document.createElement('p');choice.innerHTML='<label>Item being inspected <select id="caseItemKind"><option value="auto">Whole board / automatic detection</option><option value="processor">Loose processor / CPU (I identified it)</option></select></label><br><small>Use processor mode for opened or damaged CPU packages. This records your identification and withholds board pricing.</small>';s.insertBefore(choice,E('casePhotos').closest('.side-box'));
   E('caseItemKind').onchange=clearPendingCase;
-  E('addCasePhotosBtn').onclick=addBatch;E('addCasePhotoBtn').onclick=addSingle;E('analyzeCaseBtn').onclick=run;E('resetCaseBtn').onclick=reset;E('caseCheckAllowanceBtn').onclick=checkCaseAllowance;tray();
+  E('addCasePhotosBtn').onclick=addBatch;E('addCasePhotoBtn').onclick=addSingle;E('analyzeCaseBtn').onclick=run;E('resetCaseBtn').onclick=reset;E('caseCheckAllowanceBtn').onclick=checkCaseAllowance;E('caseRecoverReportBtn').onclick=recoverCaseReport;tray();
   var v=document.querySelector('.version-stamp');if(v)v.textContent='Harbor Rich Dashboard • SPIKE Case Tray v1.2 • Stop Merge / Keep Investigating'
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
