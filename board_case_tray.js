@@ -26,7 +26,7 @@ async function recoverCaseReport(){
   var epoch=++caseRecoveryEpoch,receipt=protectedReceipt;
   var allowanceButton=E('caseCheckAllowanceBtn');if(allowanceButton)allowanceButton.disabled=false;
   var controller=typeof AbortController==='function'?new AbortController():null;
-  var timer=controller?setTimeout(function(){controller.abort()},15000):null;
+  var timer=controller?setTimeout(function(){controller.abort()},35000):null;
   recoveryInFlight=true;button.disabled=true;
   E('uploadStatus').textContent='Recovering the completed report without resubmitting photographs…';
   try{
