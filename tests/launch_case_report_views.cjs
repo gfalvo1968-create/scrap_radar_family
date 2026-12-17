@@ -50,8 +50,8 @@ console.log('PASS: per-view enlarge/close handlers and broken-image fallback');
 assert.match(source,/case-photo-button:not\(\[hidden\]\)\{display:block/);
 assert.match(source,/case-enlarge,#case-photo-dialog\{display:none!important\}/);
 for(const path of ['board_sense_stageing.html','board_sense_case.html'])
- assert.match(fs.readFileSync(path,'utf8'),/board_case_report\.js\?v=10/);
-console.log('PASS: both release wrappers load version 10; print retains image controls without zoom instructions');
+ assert.match(fs.readFileSync(path,'utf8'),/board_case_report\.js\?v=11/);
+console.log('PASS: both release wrappers load version 11; print retains image controls without zoom instructions');
 
 const contactView=view(1);
 contactView.board_blueprint.coordinate_space={kind:'source_image_pixels',width:360,height:220,preview_width:180,preview_height:110};
