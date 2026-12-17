@@ -27,14 +27,14 @@ window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blo
 `;
 const file=path.join(dir,'fixture.html'),pdf=path.join(output,'Board_Sense_Synthetic_Print.pdf');
 try {
- fs.writeFileSync(file,html.replace('</head>','<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:;"></head>').replace('</body>','<script>'+bootstrap+'</script><script>'+report+'</script><script>'+fixture+'</script></body>'));
+ fs.writeFileSync(file,html.replace('</head>','<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:;"></head>').replace('</body>',()=>'<script>'+bootstrap+'</script><script>'+report+'</script><script>'+fixture+'</script></body>'));
+ const dom=spawnSync(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--virtual-time-budget=10000','--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
+ assert.ifError(dom.error);assert.equal(dom.status,0,dom.stderr);assert.match(dom.stdout,/<section id="boardCaseReport"/);assert.equal((dom.stdout.match(/class="case-photo"/g)||[]).length>=6,true,'report rendered six photos');
  let run=spawnSync(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--no-pdf-header-footer','--virtual-time-budget=10000','--print-to-pdf='+pdf,pathToFileURL(file).href],{encoding:'utf8',timeout:60000,maxBuffer:2*1024*1024});
  assert.ifError(run.error);assert.equal(run.status,0,run.stderr);assert.ok(fs.statSync(pdf).size>1000);console.log('Generated actual Chromium PDF from offline six-photo report');
  function command(tool,args){const p=spawnSync(tool,args,{encoding:'utf8'});assert.ifError(p.error);assert.equal(p.status,0,p.stderr);return p.stdout}
  const info=command('pdfinfo',[pdf]);console.log(info.split('\n').filter(l=>/^(Pages|Page size|File size):/.test(l)).join('\n'));
  const txt=command('pdftotext',['-layout',pdf,'-']);fs.writeFileSync(path.join(output,'printed-text.txt'),txt);console.log(txt);
- // Synthetic-only evidence; encoded PDF also permits independent inspection without private photos.
- const encoded=fs.readFileSync(pdf).toString('base64');for(let i=0;i<encoded.length;i+=4096)console.log('SYNTHETIC_PDF_CHUNK '+(i/4096)+' '+encoded.slice(i,i+4096));
  assert.match(txt,/Pay Dirt inspection eligible:\s*NOT PROVEN/);
  for(let i=1;i<=6;i++)assert.match(txt,new RegExp('Photo '+i+'\\s*[•]'));
  assert.match(txt,/Whole-board value worksheet/);assert.match(txt,/Scrap Radar metal market context/);
