@@ -240,7 +240,9 @@ function render(){
    const img=dialog.querySelector('img');
    pending=dialog.open&&img.getAttribute('src')===views[i].board_blueprint.image_url&&dialog.querySelector('h3').textContent.startsWith('Photo '+(i+1))?{i,orientation:direction()}:null;
  }));
- dialog.addEventListener('close',()=>{if(pending&&pending.orientation===direction())completed[pending.orientation].add(pending.i);pending=null;progress();});
+ function finish(){if(dialog.open)return;if(pending&&pending.orientation===direction())completed[pending.orientation].add(pending.i);pending=null;progress();}
+ dialog.querySelector('button').addEventListener('click',finish);
+ dialog.addEventListener('close',finish);
  progress();
 }
 E('fixture-pay').addEventListener('change',render);E('fixture-grade').addEventListener('change',render);
