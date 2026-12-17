@@ -21,6 +21,8 @@ jobs:
       - run: node tests/launch_interrupted_case.cjs
       - run: node tests/launch_protected_recovery.cjs
       - run: node tests/launch_protected_recovery_browser.cjs
+      - name: Install PDF inspection tools
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - name: Print actual synthetic six-photo report
         run: node tests/launch_case_report_pdf.cjs
       - name: Upload synthetic print evidence
