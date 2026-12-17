@@ -37,6 +37,12 @@ try {
  const txt=command('pdftotext',['-layout',pdf,'-']);fs.writeFileSync(path.join(output,'printed-text.txt'),txt);console.log(txt);
  assert.match(txt,/Pay Dirt inspection eligible:\s*NOT PROVEN/);
  for(let i=1;i<=6;i++)assert.match(txt,new RegExp('Photo '+i+'\\s*[•]'));
+ const imageRows=command('pdfimages',['-list',pdf]).split('\n').filter(line=>/^\s*\d+\s+\d+\s+image\s+640\s+420\b/.test(line));
+ assert.equal(imageRows.length,6,'six real JPEG objects in PDF');
+ for(const page of txt.split('\f').filter(x=>x.trim())){
+  const last=page.trim().split('\n').at(-1).trim();
+  assert.doesNotMatch(last,/^(Numbered board map|Whole-board value worksheet|Selective and deeper recovery|Scrap Radar metal market context)$/,'section title orphaned');
+ }
  assert.match(txt,/Whole-board value worksheet/);assert.match(txt,/Scrap Radar metal market context/);
  assert.doesNotMatch(txt,/Click to enlarge|Print \/ Save PDF|Two-Sided Board Scan/);
  console.log('PASS: real PDF contains six labeled previews, Pay Dirt, value and market sections; no dashboard or enlargement controls.');
