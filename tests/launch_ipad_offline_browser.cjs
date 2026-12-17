@@ -1,6 +1,6 @@
 /* Synthetic-only test. Real iPad hardware verification remains manual. */
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
-const {spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
+const {spawn,spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const fixture=fs.readFileSync('tests/fixtures/Board_Sense_Offline_iPad_Test.html','utf8');
 assert.match(fixture,/connect-src 'none'/);
 assert.doesNotMatch(fixture,/<input[^>]+type=["']file["']/);
@@ -39,14 +39,36 @@ const test=`
  E('testresult').textContent='PASS '+expected;
 })().catch(e=>document.getElementById('testresult').textContent='FAIL '+e.message);
 `;
-try{
- const file=path.join(tmp,'test.html');
- fs.writeFileSync(file,fixture.replace('</body>',()=>'<pre id="testresult">PENDING</pre><script>'+test+'</script></body>'));
- for(const [size,orientation] of [['820,1180','portrait'],['1180,820','landscape']]){
-  const r=spawnSync(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--window-size='+size,'--virtual-time-budget=12000','--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
-  assert.ifError(r.error);assert.equal(r.status,0,r.stderr);
-  if(!r.stdout.includes('PASS '+orientation+'</pre>'))console.log('Fixture status:',r.stdout.match(/<p id="fixture-progress"[^>]*>([^<]*)<\/p>/)?.[1], 'Browser errors:',r.stderr.split('\n').filter(s=>s.includes('CONSOLE')).slice(-10));
-  assert.equal(r.stdout.match(/<pre id="testresult">([^<]*)<\/pre>/)?.[1],'PASS '+orientation);
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function waitFor(fn,message){for(let i=0;i<160;i++){const v=await fn();if(v)return v;await delay(125)}throw Error(message)}
+async function browserTest(file,width,height,orientation){
+ const profile=path.join(tmp,orientation);fs.mkdirSync(profile);
+ const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ let socket;
+ try{
+  const portFile=path.join(profile,'DevToolsActivePort');
+  const port=await waitFor(()=>fs.existsSync(portFile)&&fs.readFileSync(portFile,'utf8').split('\n')[0],'debugger did not start');
+  const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+  const tab=tabs.find(x=>x.type==='page');assert.ok(tab);
+  socket=new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true})});
+  let id=0;const pending=new Map();
+  socket.addEventListener('message',e=>{const msg=JSON.parse(e.data);const fn=pending.get(msg.id);if(fn){pending.delete(msg.id);msg.error?fn.reject(Error(msg.error.message)):fn.resolve(msg.result)}});
+  const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;const timer=setTimeout(()=>{pending.delete(n);reject(Error('Timeout '+method))},25000);pending.set(n,{resolve:v=>{clearTimeout(timer);resolve(v)},reject:e=>{clearTimeout(timer);reject(e)}});socket.send(JSON.stringify({id:n,method,params}));});
+  await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+  await send('Page.navigate',{url:pathToFileURL(file).href});
+  await waitFor(async()=>{const r=await send('Runtime.evaluate',{expression:'Boolean(document.getElementById("boardCaseReport"))',returnByValue:true});return r.result?.value},'fixture did not render');
+  await send('Runtime.evaluate',{expression:'document.body.insertAdjacentHTML("beforeend", "<pre id=\"testresult\">PENDING</pre>");',returnByValue:true});
+  await send('Runtime.evaluate',{expression:test,awaitPromise:true,returnByValue:true});
+  const result=await send('Runtime.evaluate',{expression:'document.getElementById("testresult").textContent',returnByValue:true});
+  assert.equal(result.result.value,'PASS '+orientation);
   console.log('PASS '+orientation+': six correct enlargements and closes, reference labels, tri-state Pay Dirt, grade, print callback, blocked analysis, reset.');
- }
-}finally{fs.rmSync(tmp,{recursive:true,force:true})}
+ }finally{if(socket)socket.close();proc.kill();await Promise.race([new Promise(resolve=>proc.once('exit',resolve)),delay(2000)]);}
+}
+(async()=>{
+ try{
+  const file=path.join(tmp,'fixture.html');fs.writeFileSync(file,fixture);
+  await browserTest(file,820,1180,'portrait');await browserTest(file,1180,820,'landscape');
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1;});
