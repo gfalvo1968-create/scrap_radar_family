@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>Board Sense – Offline iPad checkpoint</title>
+<style>
+:root{--green:#39ff14;--bg:#050505;--panel:#101010;--muted:#aaa;--blue:#00b7ff;--cyan:#00d4ff;--gold:#ffd700;--orange:#ff9f1c;--purple:#b44cff;--lime:#d6ff00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--green);font-family:Arial,Helvetica,sans-serif}.panel{background:var(--panel);border:1px solid rgba(57,255,20,.35);border-radius:18px;padding:18px;margin:20px;box-shadow:0 0 20px rgba(57,255,20,.08)}button,.action-btn{background:#111;color:var(--green);border:1px solid var(--green);border-radius:12px;padding:12px 18px;font-weight:700;text-decoration:none;display:inline-block;cursor:pointer}.nav-row,.lab-buttons,.scan-actions{display:flex;gap:10px;flex-wrap:wrap}.status{color:#7dff7d}.muted{color:var(--muted)}input[type=file]{margin:8px 0 12px;color:var(--green)}.side-box,.type-box,.quality-box,.warning-box,.output-box,.decision-box,.recovery-card,.hypothesis-card,.lab-card,.market-item{padding:12px;border-radius:12px;margin:10px 0}.side-box{border:1px solid rgba(57,255,20,.45);background:#0b120b}.type-box{border:1px solid var(--blue);background:#07131a}.type-name{font-size:22px;font-weight:700;color:var(--blue)}.quality-box{border:1px solid var(--green)}.warning-box{border:1px solid #ffd54a;background:#1a1505;color:#ffe89a}.output-box,.decision-box{border:1px solid var(--green);background:#071207}.recovery-card{border:1px solid var(--gold);background:#171307;color:#eee}.hypothesis-card{border:1px solid var(--blue);background:#08141a;color:#eee}.lab-card{border:1px solid var(--orange);background:#1c1207;color:#eee}.spike-panel{border-color:var(--purple)}.market-panel{border-color:var(--cyan)}.lab-panel{border-color:var(--orange)}.blueprint-panel{border-color:var(--lime);box-shadow:0 0 24px rgba(214,255,0,.13)}.blueprint-image{width:100%;max-height:900px;object-fit:contain;background:#000;border:1px solid var(--lime);border-radius:14px;margin:12px 0}.blueprint-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0}.blueprint-stat{padding:10px;border:1px solid rgba(214,255,0,.35);border-radius:10px;background:#111;color:#eaff92}.blueprint-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.blueprint-item{padding:12px;border:1px solid rgba(214,255,0,.4);border-radius:10px;background:#111;color:#eee}.blueprint-number{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:var(--lime);color:#000;font-weight:700;margin-right:8px}.blueprint-title{color:#fff;font-weight:700}.blueprint-confidence{display:block;margin-top:7px;color:#b7c0b2;font-size:.88rem}.blueprint-tip{display:block;margin-top:8px;color:#f4df8a;line-height:1.4}.market-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.market-item{border:1px solid var(--cyan);background:#07131a;color:#dff8ff}.meter{height:8px;background:#222;border-radius:8px;overflow:hidden}.meter span{display:block;height:100%;background:var(--purple)}.signal-list{color:#f4df8a}.economics-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.economics-grid input{width:100%;padding:10px;background:#080808;color:#fff;border:1px solid #555;border-radius:8px}#sideBWrap{display:none}#dashboard{display:none}#splash{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(circle,#0d1f0d,#030303);padding:20px}#radarCircle{width:260px;height:260px;border-radius:50%;border:4px solid var(--green);position:relative;overflow:hidden;box-shadow:0 0 20px var(--green);margin-bottom:24px}#radarSweep{position:absolute;width:50%;height:4px;background:var(--green);top:50%;left:50%;transform-origin:left center;animation:spin 2s linear infinite;box-shadow:0 0 15px var(--green)}@keyframes spin{to{transform:rotate(360deg)}}.version-stamp{font-size:.82rem;color:#8dff7a;margin-top:12px}@media(max-width:700px){.economics-grid{grid-template-columns:1fr}.panel{margin:12px}}
+
+#dashboard{display:block} .fixture-panel{max-width:1100px;margin:16px auto;padding:16px;width:calc(100% - 24px);border:1px solid #a5bc60;border-radius:12px;background:#10150c;color:#e4edda}
+.fixture-panel h1{font-size:1.45rem;color:#d6ff00;margin:0 0 8px}
+.fixture-panel p{line-height:1.4;margin:8px 0}.fixture-panel label{display:block;margin:10px 0 6px;font-weight:bold}.fixture-panel select{min-height:44px;max-width:100%;font-size:16px;padding:8px;border:1px solid #b9d36d;border-radius:7px;background:#141a10;color:#fff}
+.fixture-panel button{min-height:44px;font-size:16px;margin-top:8px}.fixture-panel .offline{font-weight:bold;color:#a8fcc5}.fixture-panel .test-count{font-weight:bold;color:#d6ff00}
+.fixture-panel .fixture-steps{margin:8px 0;padding-left:24px;line-height:1.55}
+#blueprint-anchor{display:none} @media screen{#boardCaseReport{max-width:1100px;margin:16px auto;width:calc(100% - 24px)}}
+</style></head><body>
+<div id="dashboard">
+<section class="fixture-panel">
+<h1>Board Sense | Offline iPad test</h1>
+<p class="offline">OFFLINE • Synthetic images only • No uploads or live analysis</p>
+<p>These six illustrated test images are not real board results. The report renderer, enlargement controls, Pay Dirt and print layout are from the corrected development build.</p>
+<label for="fixture-pay">Pay Dirt fixture state</label>
+<select id="fixture-pay"><option value="unknown">NOT PROVEN (missing)</option><option value="yes">YES (confirmed positive fixture)</option><option value="no">NO (confirmed negative fixture)</option></select>
+<label for="fixture-grade">Visual grade fixture</label>
+<select id="fixture-grade"><option>MEDIUM</option><option>HIGH</option><option>LOW</option><option>MANUAL REVIEW</option></select>
+<div id="recoveryBox" aria-live="polite"></div>
+<ol class="fixture-steps"><li>Tap each photo, verify the correct image opens, and tap Close.</li><li>Rotate your iPad and repeat the six photos.</li><li>Try the three Pay Dirt states. Both the dashboard and report must agree.</li><li>Tap Print / Save PDF at the top of the report and inspect the preview. Printing is optional.</li></ol>
+<p id="fixture-progress" class="test-count" aria-live="polite">Waiting for test page…</p>
+<button id="fixture-reset" type="button">Reset device checklist</button>
+<noscript><p>JavaScript is not running in this file viewer. Open this downloaded HTML in a browser that executes local HTML, rather than a static preview.</p></noscript>
+</section>
+<section id="blueprint-anchor"><div id="blueprintBox"></div></section>
+</div>
+<script>
+/* No actual API endpoint, scan handlers, credentials or recovery receipt included. */
+var API='https://offline.invalid';
+Object.defineProperty(window,'fetch',{configurable:false,writable:false,value:async function(url,opts){
+ if(String(url)===API+'/market-intelligence'&&(!opts||!opts.method||opts.method==='GET'))return {ok:true,json:async()=>({status:'unavailable',metals:{}})};
+ throw new Error('All network requests are disabled in the offline fixture');
+}});
+</script>
+<script>function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+function list(a){return a&&a.length?'<ul class="signal-list">'+a.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':''}
+function renderRecovery(data){
+var ri=data.reference_intelligence||{},refs=ri.matches||[],grade=data.grade||'UNRESOLVED';
+var h='<div class="decision-box"><b>This case — visual recovery assessment:</b> '+esc(grade)+'<br><b>Pay Dirt inspection eligible:</b> '+(data.pay_dirt_ready===true?'YES':data.pay_dirt_ready===false?'NO':'NOT PROVEN')+list(Array.from(new Set(data.recovery_signals||[])))+'<p>This assessment uses detected recovery-bearing features. Board identity alone does not establish recovery grade, metal yield, or buyer payout.</p></div>';
+if(!refs.length)return h;
+h+='<h3>Reference library matches — comparison only</h3><p class="muted">These entries explain related board and component families. Their typical grades and sorting advice are library guidance; they do not replace this case assessment.</p>';
+return h+refs.map(function(m){
+var different=String(m.grade||'').trim().toUpperCase()!==String(grade).trim().toUpperCase();
+return '<div class="recovery-card"><h3>'+esc(m.category)+'</h3><b>Typical library grade:</b> '+esc(m.grade||'unspecified')+' • Library value rank: '+esc(m.value_rank)+'/10<br>Why this reference matched: '+esc(m.reason)+(different?'<p><b>Grade differs from this case ('+esc(grade)+').</b> A family match does not confirm the recovery-bearing features needed for that library grade. Review the visible parts and condition before choosing a buyer category.</p>':'<p>This matching library grade is comparison guidance, not an independent confirmation.</p>')+(m.sorting_advice?'<p>General library sorting advice: '+esc(m.sorting_advice)+'</p>':'')+'</div>';
+}).join('');
+}
+</script>
+<script>/* Printable Board Sense + Scrap Radar case sheet. A market benchmark is never a yield. */
+(function(){
+'use strict';
+var KEY='scrapRadarYardQuotesV1',GRAMS_PER_LB=453.59237,active=null,market=null;
+function E(id){return document.getElementById(id)}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function cash(v){return '$'+Number(v).toFixed(2)}
+function number(v){var n=Number(v);return v!==''&&v!=null&&isFinite(n)&&n>=0?n:null}
+function gradeId(grade,type){if(!['HIGH','LOW','MEDIUM','MID','VERY HIGH'].includes(String(grade||'').toUpperCase()))return null;if(/motherboard|computer mainboard/i.test(String(type||'')))return null;if(/cell\s*phone|smart\s*phone|\bGSM\b|\bLTE\b/i.test(String(type||'')))return 'cell_phone_boards';var s=String(grade||'').toUpperCase();return s==='HIGH'?'board_high':s==='LOW'?'board_low':s==='MEDIUM'||s==='MID'?'board_mid':null}
+function buyerReference(id){return window.ScrapRadarBoardPriceReference&&window.ScrapRadarBoardPriceReference.get(id)}
+var CATEGORIES=[['cell_phone_boards','Clean cell phone boards'],['board_high','High grade circuit boards'],['board_mid','Mid grade circuit boards'],['board_low','Low grade circuit boards']];
+function quoteFor(id){try{var q=JSON.parse(localStorage.getItem(KEY)||'{}'),n=number(q[id]);return n}catch(_){return null}}
+function priceNote(id){var q=quoteFor(id),r=buyerReference(id);if(q!=null)return 'Saved local buyer quote on this device. Confirm it is still current.';if(!r)return 'No board planning price available; enter a buyer quote. Metal spot prices are not board payouts.';return 'U.S. buyer-sample planning estimate dated '+esc(r.date)+(r.stale?' • reference is over 30 days old':'')+'. Sample rates: '+r.samples.map(function(x){return '<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.buyer)+' '+cash(x.price)+'/lb</a>'}).join(' and ')+'. Not a nationwide survey or guaranteed payout.'}
+function refreshCategory(){var id=E('case-category').value,q=quoteFor(id),r=buyerReference(id),input=E('case-price');input.value=q!=null?q:r?r.price:'';input.dataset.edited='no';input.dataset.origin=q!=null?'saved local buyer quote':r?'dated U.S. buyer-sample planning estimate':'entered price';E('case-price-label').textContent='Planning price for '+(CATEGORIES.find(function(x){return x[0]===id})||['','selected board'])[1]+' ($/lb)';E('case-price-note').innerHTML=priceNote(id);refreshTotals()}
+function sourceBlueprint(p){var d=p.combined||{},b=d.board_blueprint||{};if(b.available&&b.image_url)return b;var views=p.views||[];for(var i=0;i<views.length;i++){b=views[i]&&views[i].board_blueprint||{};if(b.available&&b.image_url)return b}return null}
+// Preserve photo positions. A missing or unsafe detector map is not a reason to omit a view.
+function blueprintUrl(b){
+  if(!b||!b.available||typeof b.image_url!=='string')return null;
+  var raw=b.image_url;
+  if(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(raw))return raw;
+  // Legacy maps are served from this API's Static directory, never an arbitrary URL.
+  if(!/^\/(?:Static|blueprints)\/[A-Za-z0-9_./-]+\.(?:jpe?g|png|webp)$/i.test(raw)||raw.includes('..')||raw.includes('//'))return null;
+  try{var origin=new URL(API);if(origin.protocol!=='https:'||origin.port||origin.username||origin.password||!['boardsense.scrapradarfamily.com','boardsense-stageing.up.railway.app','boardsensestaging-staging.up.railway.app'].includes(origin.hostname))return null;return new URL(raw,origin.origin).href}catch(_){return null}
+}
+// An outline failure may carry a server-generated, unmarked reference. It is
+// not a blueprint, may never carry a component index, and has no external URL.
+function referenceUrl(b){
+  if(!b||b.available!==false||b.delivery_mode!=='inline_reference_no_store'||b.marker_count!==0||
+    !Array.isArray(b.component_index)||b.component_index.length||!b.board_region_guard||b.board_region_guard.active!==true||
+    typeof b.image_url!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image_url))return null;
+  var c=b.coordinate_space;
+  if(!c||c.kind!=='source_image_pixels'||![c.width,c.height,c.preview_width,c.preview_height].every(function(n){return Number.isSafeInteger(n)&&n>0})||
+    Math.max(c.width,c.height)>1600||Math.max(c.preview_width,c.preview_height)>1200||
+    Math.abs(c.preview_width/c.width-c.preview_height/c.height)>Math.max(1/c.width,1/c.height))return null;
+  return b.image_url;
+}
+function photoViews(p){
+  var views=Array.isArray(p.views)?p.views:[];
+  if(views.length)return views.slice(0,6).map(function(v,i){
+    var b=v&&v.board_blueprint||{},map=blueprintUrl(b),reference=map?null:referenceUrl(b);
+    return {label:'Photo '+(i+1),blueprint:b,url:map||reference,reference:!!reference,items:map&&Array.isArray(b.component_index)?b.component_index:[]};
+  });
+  var b=sourceBlueprint(p),url=blueprintUrl(b);
+  return url?[{label:'Selected board view',blueprint:b,url:url,items:Array.isArray(b.component_index)?b.component_index:[]}]:[];
+}
+// Candidate locations come from detector-provided contact boxes, not metal color
+// guesses made by the browser. Silver-colored solder is not evidence of Ag.
+function auCandidates(v){
+  var b=v&&v.blueprint||{},c=b.coordinate_space;
+  if(!v||!v.url||v.reference||!c||c.kind!=='source_image_pixels'||![c.width,c.height,c.preview_width,c.preview_height].every(function(n){return Number.isSafeInteger(n)&&n>0}))return [];
+  // The backend resizes the source proportionally (allow one preview pixel of rounding).
+  if(Math.abs(c.preview_width/c.width-c.preview_height/c.height)>Math.max(1/c.width,1/c.height))return [];
+  return (v.items||[]).filter(function(r){
+    var k=r&&r.box;
+    return r&&['Plated contact / keypad pad','Gold finger / edge contact'].includes(r.detector_label)&&
+      Number.isSafeInteger(r.number)&&r.number>0&&k&&[k.x,k.y,k.w,k.h].every(Number.isSafeInteger)&&
+      k.x>=0&&k.y>=0&&k.w>0&&k.h>0&&k.x+k.w<=c.width&&k.y+k.h<=c.height;
+  }).map(function(r){
+    var k=r.box;
+    return {number:r.number,left:k.x/c.width*100,top:k.y/c.height*100,width:k.w/c.width*100,height:k.h/c.height*100};
+  });
+}
+function auOverlay(v){
+  return auCandidates(v).map(function(r){
+    var pos='left:'+r.left.toFixed(4)+'%;top:'+r.top.toFixed(4)+'%;width:'+r.width.toFixed(4)+'%;height:'+r.height.toFixed(4)+'%';
+    return '<span class="case-au-box" style="'+pos+'"><span class="case-au-label">Au? '+r.number+'</span></span>';
+  }).join('');
+}
+function syncAuOverlay(image,overlay,v){
+  if(!overlay)return;
+  var c=v&&v.blueprint&&v.blueprint.coordinate_space;
+  // Do not place a marker on an image different from the expected preview dimensions.
+  overlay.hidden=!(c&&auCandidates(v).length&&image.complete&&image.naturalWidth===c.preview_width&&image.naturalHeight===c.preview_height);
+}
+function photoCard(v,i){
+  var unavailable='<p class="case-note case-map-unavailable"'+(v.url?' hidden':'')+'>'+esc(v.url?'Preview image could not be loaded.':v.blueprint.message||'No safe detector-supported blueprint for this photo.')+'</p>';
+  return '<div class="case-card case-map-card"><b>'+esc(v.label)+(v.reference?' • Blueprint unavailable — unmarked reference':v.url?' • '+v.items.length+' numbered regions':' • Blueprint unavailable')+'</b><br>'+
+    (v.url?'<button type="button" class="case-photo-button" data-view="'+i+'" aria-label="Enlarge '+esc(v.label)+'"><span class="case-map-wrap"><img class="case-photo" src="'+esc(v.url)+'" alt="'+esc(v.label)+(v.reference?' unmarked reference':' with numbered detected regions')+'"><span class="case-metal-overlay" aria-hidden="true" hidden>'+auOverlay(v)+'</span></span><span class="case-enlarge">Click to enlarge</span></button><p class="case-note case-metal-note">'+(v.reference?esc(v.blueprint.message||'PCB outline not verified.')+' No Au or Ag locations marked.':(auCandidates(v).length?'Au? '+auCandidates(v).length+' detector-supported contact candidate(s); composition unverified.':'Au: no supported contact location to mark.')+' Ag: not established by this photo.')+'</p>':'')+unavailable+'</div>';
+}
+function closePhotoDialog(){var dialog=E('case-photo-dialog');if(dialog&&dialog.open)dialog.close()}
+function wirePhotoMaps(box,views){
+  var dialog=box.querySelector('#case-photo-dialog');
+  if(!dialog)return;
+  var image=dialog.querySelector('img'),title=dialog.querySelector('h3'),dialogOverlay=dialog.querySelector('.case-metal-overlay'),activeView=null;
+  image.addEventListener('load',function(){syncAuOverlay(image,dialogOverlay,activeView)});
+  image.addEventListener('error',function(){if(dialogOverlay)dialogOverlay.hidden=true});
+  box.querySelectorAll('.case-photo-button').forEach(function(btn){
+    var thumb=btn.querySelector('img'),missing=btn.parentNode.querySelector('.case-map-unavailable'),overlay=btn.querySelector('.case-metal-overlay'),view=views[Number(btn.dataset.view)];
+    thumb.addEventListener('load',function(){syncAuOverlay(thumb,overlay,view)});syncAuOverlay(thumb,overlay,view);
+    thumb.addEventListener('error',function(){btn.hidden=true;missing.hidden=false;if(overlay)overlay.hidden=true});
+    if(thumb.complete&&!thumb.naturalWidth){btn.hidden=true;missing.hidden=false}
+    btn.addEventListener('click',function(){
+      var v=views[Number(btn.dataset.view)];if(!v||!v.url||btn.hidden)return;
+      activeView=v;title.textContent=v.label+(v.reference?' • Unmarked reference (blueprint unavailable)':' • Numbered detector map');if(dialogOverlay){dialogOverlay.hidden=true;dialogOverlay.innerHTML=auOverlay(v)}image.src=v.url;image.alt=v.label+(v.reference?' enlarged unmarked reference':' enlarged detector map');syncAuOverlay(image,dialogOverlay,v);
+      if(typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();
+    });
+  });
+  dialog.querySelector('button').onclick=function(){if(dialog.open)dialog.close()};
+  dialog.addEventListener('close',function(){activeView=null;if(dialogOverlay){dialogOverlay.hidden=true;dialogOverlay.innerHTML=''}image.removeAttribute('src');image.alt=''});
+}
+function style(){if(E('boardCaseReportStyle'))return;var s=document.createElement('style');s.id='boardCaseReportStyle';s.textContent=`
+#boardCaseReport{background:#080b07;color:#f2f5e9;border:2px solid #bfe82a;border-radius:18px;padding:18px;margin:18px 0;box-shadow:0 0 22px #bbf52325}
+#boardCaseReport *{box-sizing:border-box}#boardCaseReport h2{color:#d6ff00;margin:0 0 6px}#boardCaseReport h3{color:#d6ff00;margin:12px 0 8px}
+#boardCaseReport .case-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #637319;padding-bottom:12px}
+#boardCaseReport .case-kicker{color:#d6ff00;font-size:.82rem;letter-spacing:.14em;font-weight:bold}#boardCaseReport .case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+#boardCaseReport .case-card{background:#10150c;border:1px solid #687b27;border-radius:11px;padding:12px;line-height:1.5}#boardCaseReport .case-card b{color:#e4ff72}
+#boardCaseReport .case-map-wrap{display:inline-block;position:relative;max-width:100%;vertical-align:top;line-height:0;overflow:hidden;outline:1px solid #bfe82a;border-radius:9px}
+#boardCaseReport .case-photo{display:block;width:auto;max-width:100%;height:auto;max-height:850px;object-fit:contain;background:#000}
+#boardCaseReport .case-metal-overlay{position:absolute;inset:0;pointer-events:none;line-height:1}#boardCaseReport .case-metal-overlay[hidden]{display:none}
+#boardCaseReport .case-au-box{position:absolute;border:2px dashed #ffd700;box-sizing:border-box;min-width:1px;min-height:1px}#boardCaseReport .case-au-label{position:absolute;top:0;left:0;white-space:nowrap;background:#171400;color:#ffdc00;padding:2px 4px;border-radius:3px;font:bold 12px sans-serif;text-shadow:none;line-height:1.15}
+#boardCaseReport .case-photo-button{width:100%;padding:4px;background:transparent;text-align:center;display:block}#boardCaseReport .case-photo-button[hidden],#boardCaseReport .case-map-unavailable[hidden]{display:none}#boardCaseReport .case-enlarge{display:block;font-size:.85rem;padding:4px}
+#case-photo-dialog{max-width:96vw;max-height:96vh;width:min(1000px,96vw);box-sizing:border-box;color:#f2f5e9;background:#10150c;border:1px solid #bfe82a;border-radius:12px;padding:12px;overflow:auto}#case-photo-dialog::backdrop{background:#000c}#case-photo-dialog .case-dialog-head{display:flex;gap:12px;justify-content:space-between;align-items:center}#case-photo-dialog img{width:auto;max-width:100%;height:auto;max-height:80vh;object-fit:contain;display:block}
+#boardCaseReport .case-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:8px}#boardCaseReport .case-index-item{background:#141914;border:1px solid #475525;border-radius:9px;padding:9px}
+#boardCaseReport .case-number{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#d6ff00;color:#090909;width:26px;height:26px;margin-right:7px;font-weight:bold}
+#boardCaseReport .case-note{color:#c2c8b4;font-size:.89rem}#boardCaseReport label{display:block;color:#d6ff00;font-weight:600}#boardCaseReport input,#boardCaseReport select{width:100%;padding:9px;margin:5px 0;color:white;background:#0b0f0b;border:1px solid #829a36;border-radius:7px;font-size:1rem}
+#boardCaseReport button{padding:9px 12px;border:1px solid #d6ff00;background:#141a10;color:#d6ff00;border-radius:8px;cursor:pointer}#boardCaseReport .case-total{font-size:1.35rem;color:#e7ff98;font-weight:bold}
+@media print{
+@page{margin:.4in}
+html,body{background:#fff!important;color:#111!important;margin:0!important}
+body *{visibility:hidden!important}#boardCaseReport,#boardCaseReport *{visibility:visible!important}
+body:has(#boardCaseReport:not([hidden]))> :not(#dashboard):not(#boardCaseReport),#dashboard:has(#boardCaseReport:not([hidden]))> :not(#boardCaseReport){display:none!important}
+#dashboard:has(#boardCaseReport:not([hidden])){display:block!important;background:#fff!important;height:auto!important;overflow:visible!important}
+#boardCaseReport{position:static;width:auto;margin:0;padding:0;color:#111;background:white;border:0;border-radius:0;box-shadow:none;overflow:visible}
+#boardCaseReport .case-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
+#boardCaseReport .case-index{grid-template-columns:repeat(2,minmax(0,1fr))}
+#boardCaseReport .case-card,#boardCaseReport .case-index-item{background:white;color:#111;border-color:#777;break-inside:avoid;page-break-inside:avoid;padding:9px}
+#boardCaseReport .case-head{break-inside:avoid;page-break-inside:avoid}
+#boardCaseReport h2,#boardCaseReport h3,#boardCaseReport b,#boardCaseReport label,#boardCaseReport .case-kicker{color:#111!important}
+#boardCaseReport h3{break-after:avoid-page;page-break-after:avoid}
+#boardCaseReport h3+.case-note{break-before:avoid-page;page-break-before:avoid;break-inside:avoid}
+#boardCaseReport button{display:none}#boardCaseReport .case-photo-button:not([hidden]){display:block;border:0;padding:0;background:transparent}#boardCaseReport .case-enlarge,#case-photo-dialog{display:none!important}
+#boardCaseReport .case-photo{max-height:500px}#boardCaseReport .case-map-wrap{outline-color:#777}
+#boardCaseReport .case-note{color:#333}#boardCaseReport .case-total{color:#111!important}
+#boardCaseReport input,#boardCaseReport select{color:#111!important;background:#fff!important;border:1px solid #777}#boardCaseReport input::placeholder{color:#555!important;opacity:1}
+#boardCaseReport .case-number{background:#fff;color:#111;border:1px solid #777}
+}
+`;document.head.appendChild(s)}
+function ensure(){var box=E('boardCaseReport');if(box)return box;var anchor=E('blueprintBox');if(!anchor)return null;style();box=document.createElement('section');box.id='boardCaseReport';box.setAttribute('aria-live','polite');anchor.closest('section').insertAdjacentElement('afterend',box);box.hidden=true;return box}
+function marketHTML(d){var m=market||{},metals=m.metals||{},rows=[['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['palladium','Palladium'],['iridium','Iridium']];return '<div class="case-grid">'+rows.map(function(row){var x=metals[row[0]]||{},ok=x.available&&number(x.price)>0;return '<div class="case-card"><b>'+row[1]+'</b><br>'+(ok?cash(x.price)+' / '+esc(x.unit||'unit'):'Market price unavailable')+'<br><span class="case-note">'+(ok?'Price date: '+esc(x.source_price_date||'unverified')+(x.stale?' • stale':''):'')+' • Recoverable quantity unmeasured</span></div>'}).join('')+'</div><p class="case-note">Scrap Radar market references are metal prices, not the amount in this board or a refiner payout. A yield or assay is required for metal-specific recovery dollars.</p>'}
+function refreshTotals(){if(!active)return;var weight=number(E('case-weight').value),price=number(E('case-price').value),out=E('case-value');if(!out)return;out.textContent=weight!=null&&weight>0&&price!=null?cash(weight/GRAMS_PER_LB*price):price!=null?'Enter board weight to calculate':'Enter a board-grade price';var basis=E('case-basis');if(basis)basis.textContent=weight!=null&&weight>0&&price!=null?weight+' g ÷ '+GRAMS_PER_LB+' g/lb × '+cash(price)+'/lb • '+(E('case-price').dataset.edited==='yes'?'entered price':E('case-price').dataset.origin||'entered price'):price!=null?cash(price)+'/lb • '+(E('case-price').dataset.origin||'planning estimate')+'. Add the scale weight for this board.':'No whole-board estimate until a board-grade price is available.';try{window.dispatchEvent(new CustomEvent('boardSensePlanningUpdated',{detail:{weightGrams:weight!=null&&weight>0?weight:null,gradeId:gradeId((active.combined||{}).grade,(active.combined||{}).board_type),buyerCategoryId:E('case-category').dataset.edited==='yes'?E('case-category').value:null}}))}catch(_){}}
+async function loadMarket(){try{var r=await fetch(API+'/market-intelligence',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);market=await r.json()}catch(_){market={status:'unavailable',metals:{}}}if(active&&E('case-market'))E('case-market').innerHTML=marketHTML(active.combined||{})}
+function render(p){var box=ensure();if(!box)return;closePhotoDialog();active=p;var d=p.combined||{},views=photoViews(p),items=views.reduce(function(all,v){return all.concat(v.items)},[]),subtype=((d.three_answers||{}).identity||{}).subtype||((d.equipment_subtype||{}).subtype)||'',boardId=gradeId(d.grade,(d.board_type||'')+' '+subtype),quote=boardId&&quoteFor(boardId),reference=buyerReference(boardId),price=quote!=null?quote:reference?reference.price:null,econ=d.recovery_economics||{},paths=econ.paths||{},pathRows=Array.isArray(paths)?paths:Object.keys(paths).map(function(k){return paths[k]});var title=d.board_type||'Board identity under review';
+var image=views.length?views.map(photoCard).join(''):'<div class="case-card">No safe numbered blueprint available for these photos.</div>';
+box.hidden=false;box.innerHTML='<div class="case-head"><div><div class="case-kicker">SCRAP RADAR FAMILY • BOARD SENSE CASE</div><h2>'+esc(title)+'</h2><span>Grade '+esc(d.grade||'unresolved')+' • Identity '+esc(d.confidence==null?'unavailable':d.confidence+'%')+' • Observed-feature score '+esc(d.score==null?'unavailable':d.score)+'</span></div><button type="button" id="case-print">Print / Save PDF</button></div>'+
+'<div class="case-grid"><div class="case-card"><b>Board identity</b><br>'+esc(title)+'<br>Same-board check: '+esc((d.same_board_verification||{}).status||'not supplied')+'<br>Condition: '+esc((d.condition_and_harvest||{}).condition||'not assessed')+'<br><b>Pay Dirt inspection eligible:</b> '+(d.pay_dirt_ready===true?'YES':d.pay_dirt_ready===false?'NO':'NOT PROVEN')+'</div><div class="case-card"><b>What the photo shows</b><br>'+items.length+' numbered detector regions across the shown views<br>'+esc(Array.from(new Set(d.recovery_signals||[])).slice(0,5).join(' • ')||'No recovery signals supplied')+'</div><div class="case-card"><b>Suggested buyer category</b><br>'+esc(boardId||(/motherboard|computer mainboard/i.test(title)?'Motherboard buyer quote needed':'Choose a category below'))+'<br>Confirm or correct it in the value worksheet.</div></div>'+
+'<h3>Numbered board map</h3><p class="case-note">Each photo is a view of the same board. Markers are local to their photo; repeated parts are not counted twice for value. Au? labels locate detector-supported contact candidates only; they do not establish gold plating, silver (Ag), or measured metal content. A withheld map may show an unmarked reference photo for inspection; it is not a verified blueprint.</p><div class="case-grid">'+image+'</div><div class="case-index">'+views.map(function(v){return v.items.map(function(x){return '<div class="case-index-item"><span class="case-number">'+esc(x.number)+'</span><b>'+esc(v.label)+': '+esc(x.label)+'</b><br><span class="case-note">'+(x.confidence!=null?'Detector '+esc(x.confidence)+'% • ':'')+esc(x.context_guard||x.geometry_guard||'Visible component candidate; composition not assayed.')+'</span></div>'}).join('')}).join('')+'</div>'+
+'<h3>Whole-board value worksheet</h3><p class="case-note"><b>Estimated value — not an exact price.</b> Buyer payout depends on grade, weight, condition, location and the quote available at sale.</p><div class="case-grid"><div class="case-card"><label>Buyer board category<select id="case-category"><option value="">Choose buyer category</option>'+CATEGORIES.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===boardId?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</select></label><span class="case-note">Original make and model are optional. Choose the buyer category using the board and any known origin; buyer acceptance remains unconfirmed. SPIKE’s visual recovery grade is separate from this sale category.</span><label>Board weight (grams)<input id="case-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter scale weight"></label><span class="case-note">Weight may be added after the photo scan.</span></div><div class="case-card"><label><span id="case-price-label">Buyer price for '+esc(boardId||'selected board')+' ($/lb)</span><input id="case-price" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter a price" value="'+(price==null?'':price)+'"></label><span class="case-note" id="case-price-note">'+priceNote(boardId)+'</span></div><div class="case-card"><b>Estimated gross sale whole — not an exact price</b><br><span class="case-total" id="case-value"></span><br><span class="case-note" id="case-basis"></span></div></div>'+
+'<h3>Selective and deeper recovery</h3><div class="case-grid">'+(['SELL WHOLE','SELECTIVE HARVEST','DEEPER RECOVERY'].map(function(name){var x=pathRows.find(function(row){return row&&String(row.path||'').toUpperCase()===name});return '<div class="case-card"><b>'+name+' • ESTIMATED VALUE</b><br>'+(x&&x.status!=='needs_value'&&x.net_value!=null?'Entered-value comparison: '+cash(x.net_value):'No measured yield / buyer offer entered')+'<br><span class="case-note">'+(name==='SELL WHOLE'?'Board weight × board-grade buyer price.':name==='SELECTIVE HARVEST'?'Parts payout + remaining board payout − costs.':'Recovered payout + residual payout − costs; assay and refiner terms matter.')+'</span></div>'}).join(''))+'</div>'+
+'<h3>Scrap Radar metal market context</h3><div id="case-market">Loading market data…</div><p class="case-note">This is a working board report. Detector markers identify areas to inspect. Quotes and measured weights support dollar totals; the recovery score is not a dollar amount. Print while this case is open; uploaded photos are not saved in this browser report.</p>';
+box.insertAdjacentHTML('beforeend','<dialog id="case-photo-dialog" aria-labelledby="case-photo-dialog-title"><div class="case-dialog-head"><h3 id="case-photo-dialog-title">Numbered detector map</h3><button type="button" aria-label="Close enlarged photo">Close</button></div><span class="case-map-wrap"><img alt=""><span class="case-metal-overlay" aria-hidden="true" hidden></span></span></dialog>');wirePhotoMaps(box,views);
+var input=E('case-price');input.dataset.origin=quote!=null?'saved local buyer quote':reference?'dated U.S. buyer-sample planning estimate':'entered price';E('case-category').addEventListener('change',function(){this.dataset.edited='yes';refreshCategory()});['case-weight','case-price'].forEach(function(id){E(id).addEventListener('input',function(){if(id==='case-price')this.dataset.edited='yes';refreshTotals()})});E('case-print').onclick=function(){window.print()};refreshTotals();loadMarket()}
+window.addEventListener('boardSenseCaseReport',function(ev){if(ev.detail&&ev.detail.blocked){closePhotoDialog();active=null;var b=E('boardCaseReport');if(b)b.hidden=true;return}if(ev.detail&&ev.detail.payload)render(ev.detail.payload)});
+window.addEventListener('boardSenseCaseReportReset',function(){closePhotoDialog();active=null;var b=E('boardCaseReport');if(b)b.hidden=true});
+})();
+
+
+</script>
+<script>
+(function(){
+'use strict';
+const E=id=>document.getElementById(id);
+const jpeg=i=>{const c=document.createElement('canvas');c.width=640;c.height=420;const x=c.getContext('2d');
+x.fillStyle='#143e32';x.fillRect(0,0,640,420);
+for(let n=0;n<9;n++){x.fillStyle=n%2?'#181c1c':'#bdac65';x.fillRect(40+(n%3)*190,45+Math.floor(n/3)*110,130,65);}
+x.strokeStyle='#78bda5';x.lineWidth=3;for(let n=0;n<5;n++){x.beginPath();x.moveTo(20,105+n*50);x.lineTo(620,105+n*50);x.stroke();}
+x.fillStyle='white';x.font='bold 28px Arial';x.fillText('SYNTHETIC PHOTO '+i,35,400);return c.toDataURL('image/jpeg',.75)};
+const views=Array.from({length:6},(_,i)=>{const ref=i===2||i===5;
+return {view_number:i+1,board_blueprint:{available:!ref,delivery_mode:ref?'inline_reference_no_store':undefined,image_url:jpeg(i+1),marker_count:ref?0:1,board_region_guard:{active:true},message:ref?'Outline withheld for safe reference.':undefined,coordinate_space:{kind:'source_image_pixels',width:640,height:420,preview_width:640,preview_height:420},component_index:ref?[]:[{number:i+1,label:'Synthetic region '+(i+1),detector_label:i===0?'Plated contact / keypad pad':'IC-like package',box:{x:40,y:45,w:130,h:65}}]}}});
+const completed={portrait:new Set(),landscape:new Set()};
+let pending=null;
+const direction=()=>matchMedia('(orientation: portrait)').matches?'portrait':'landscape';
+function progress(){E('fixture-progress').textContent='Current: '+direction()+' | Portrait '+completed.portrait.size+'/6 | Landscape '+completed.landscape.size+'/6. '+(completed.portrait.size===6&&completed.landscape.size===6?'Both enlargement sets completed — confirm the display visually.':'Open and close each correct photo.');}
+function render(){
+ pending=null;
+ const combined={board_type:'Synthetic offline device verification — not a live diagnosis',grade:E('fixture-grade').value,confidence:60,score:3,same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}};
+ if(E('fixture-pay').value==='yes')combined.pay_dirt_ready=true;
+ if(E('fixture-pay').value==='no')combined.pay_dirt_ready=false;
+ E('recoveryBox').innerHTML=renderRecovery(combined);
+ window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload:{photo_count:6,views,combined},blocked:false}}));
+ const dialog=E('case-photo-dialog');
+ const buttons=Array.from(document.querySelectorAll('#boardCaseReport .case-photo-button'));
+ buttons.forEach((button,i)=>button.addEventListener('click',()=>{
+   const img=dialog.querySelector('img');
+   pending=dialog.open&&img.getAttribute('src')===views[i].board_blueprint.image_url&&dialog.querySelector('h3').textContent.startsWith('Photo '+(i+1))?{i,orientation:direction()}:null;
+ }));
+ dialog.addEventListener('close',()=>{if(pending&&pending.orientation===direction())completed[pending.orientation].add(pending.i);pending=null;progress();});
+ progress();
+}
+E('fixture-pay').addEventListener('change',render);E('fixture-grade').addEventListener('change',render);
+E('fixture-reset').addEventListener('click',()=>{completed.portrait.clear();completed.landscape.clear();pending=null;progress();});
+window.addEventListener('resize',progress);window.addEventListener('orientationchange',progress);
+render();
+})();
+</script>
+</body></html>
