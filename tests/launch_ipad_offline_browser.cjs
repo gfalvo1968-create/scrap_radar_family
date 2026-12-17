@@ -59,8 +59,10 @@ async function browserTest(file,width,height,orientation){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
   await send('Page.navigate',{url:pathToFileURL(file).href});
   await waitFor(async()=>{const r=await send('Runtime.evaluate',{expression:'Boolean(document.getElementById("boardCaseReport"))',returnByValue:true});return r.result?.value},'fixture did not render');
-  await send('Runtime.evaluate',{expression:'document.body.insertAdjacentHTML("beforeend", "<pre id=\"testresult\">PENDING</pre>");',returnByValue:true});
-  await send('Runtime.evaluate',{expression:test,awaitPromise:true,returnByValue:true});
+  const init=await send('Runtime.evaluate',{expression:"(()=>{const e=document.createElement('pre');e.id='testresult';e.textContent='PENDING';document.body.append(e)})()",returnByValue:true});
+  assert.ok(!init.exceptionDetails,JSON.stringify(init.exceptionDetails));
+  const evaluated=await send('Runtime.evaluate',{expression:test,awaitPromise:true,returnByValue:true});
+  assert.ok(!evaluated.exceptionDetails,JSON.stringify(evaluated.exceptionDetails));
   const result=await send('Runtime.evaluate',{expression:'document.getElementById("testresult").textContent',returnByValue:true});
   assert.equal(result.result.value,'PASS '+orientation);
   console.log('PASS '+orientation+': six correct enlargements and closes, reference labels, tri-state Pay Dirt, grade, print callback, blocked analysis, reset.');
