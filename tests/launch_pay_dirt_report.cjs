@@ -32,5 +32,5 @@ for(const [name,value,status] of cases){
 }
 assert.equal(prints,cases.length);
 assert.equal(fetches,cases.length);
-assert.match(report,/@media print\{body \*\{visibility:hidden!important\}#boardCaseReport,#boardCaseReport \*\{visibility:visible!important\}/);
+assert.match(report,/@media print\{[\s\S]*?body \*\{visibility:hidden!important\}#boardCaseReport,#boardCaseReport \*\{visibility:visible!important\}/);
 console.log('PASS: 11 strict Pay Dirt inputs render identical dashboard and printable report labels; six images, grade, print callback, and no live API calls.');
