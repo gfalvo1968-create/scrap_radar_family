@@ -21,3 +21,13 @@ jobs:
       - run: node tests/launch_interrupted_case.cjs
       - run: node tests/launch_protected_recovery.cjs
       - run: node tests/launch_protected_recovery_browser.cjs
+      - name: Print actual synthetic six-photo report
+        run: node tests/launch_case_report_pdf.cjs
+      - name: Upload synthetic print evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: board-sense-synthetic-print
+          path: .print-evidence/
+          include-hidden-files: true
+          if-no-files-found: warn
