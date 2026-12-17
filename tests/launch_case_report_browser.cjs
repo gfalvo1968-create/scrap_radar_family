@@ -21,6 +21,7 @@ const tests=`
  const render=()=>window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blocked:false}}));
  render();
  await Promise.all(q('.case-photo').map(i=>i.decode()));
+ check(E('boardCaseReport').textContent.includes('Pay Dirt inspection eligible: NOT PROVEN'),'missing Pay Dirt stays unknown');
  check(q('.case-map-card').length===6,'six report slots');
  check(q('.case-photo').length===6,'six image elements');
  check(q('.case-index-item').length===6,'six marker entries');
@@ -72,6 +73,13 @@ const tests=`
  check(E('case-photo-dialog').open,'dialog reopens');
  window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{blocked:true}}));
  check(!E('case-photo-dialog').open&&E('boardCaseReport').hidden,'blocked case closes and hides report');
+ let printCount=0;window.print=()=>{printCount++};
+ for(const [flag,label] of [[true,'YES'],[false,'NO'],[null,'NOT PROVEN'],['false','NOT PROVEN']]){
+  payload.combined.pay_dirt_ready=flag;render();
+  check(E('boardCaseReport').textContent.includes('Pay Dirt inspection eligible: '+label),'case report Pay Dirt '+label);
+  E('case-print').click();
+ }
+ check(printCount===4,'print controls call browser print');
  E('result').textContent='SPIKE_REPORT_BROWSER_PASS';
 })().catch(e=>document.getElementById('result').textContent='FAIL: '+e.message);
 `;
