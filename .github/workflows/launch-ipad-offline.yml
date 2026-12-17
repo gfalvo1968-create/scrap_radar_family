@@ -1,0 +1,16 @@
+name: Offline iPad fixture verification
+on:
+  push:
+    branches: [test/offline-ipad-fixture-20261217]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/launch_ipad_offline_browser.cjs
