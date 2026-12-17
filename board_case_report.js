@@ -114,7 +114,26 @@ function style(){if(E('boardCaseReportStyle'))return;var s=document.createElemen
 #boardCaseReport .case-number{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#d6ff00;color:#090909;width:26px;height:26px;margin-right:7px;font-weight:bold}
 #boardCaseReport .case-note{color:#c2c8b4;font-size:.89rem}#boardCaseReport label{display:block;color:#d6ff00;font-weight:600}#boardCaseReport input,#boardCaseReport select{width:100%;padding:9px;margin:5px 0;color:white;background:#0b0f0b;border:1px solid #829a36;border-radius:7px;font-size:1rem}
 #boardCaseReport button{padding:9px 12px;border:1px solid #d6ff00;background:#141a10;color:#d6ff00;border-radius:8px;cursor:pointer}#boardCaseReport .case-total{font-size:1.35rem;color:#e7ff98;font-weight:bold}
-@media print{body *{visibility:hidden!important}#boardCaseReport,#boardCaseReport *{visibility:visible!important}#boardCaseReport{position:absolute;left:0;top:0;width:100%;color:#111;background:white;border:0;box-shadow:none}#boardCaseReport .case-card,#boardCaseReport .case-index-item{background:white;color:#111;border-color:#777}#boardCaseReport h2,#boardCaseReport h3,#boardCaseReport b,#boardCaseReport label,#boardCaseReport .case-kicker{color:#111!important}#boardCaseReport button{display:none}#boardCaseReport .case-photo-button:not([hidden]){display:block;border:0;padding:0;background:transparent}#boardCaseReport .case-enlarge,#case-photo-dialog{display:none!important}#boardCaseReport .case-photo{max-height:500px}#boardCaseReport .case-note{color:#333}}
+@media print{
+@page{margin:.4in}
+html,body{background:#fff!important;color:#111!important;margin:0!important}
+body *{visibility:hidden!important}#boardCaseReport,#boardCaseReport *{visibility:visible!important}
+body:has(#boardCaseReport:not([hidden]))> :not(#dashboard):not(#boardCaseReport),#dashboard:has(#boardCaseReport:not([hidden]))> :not(#boardCaseReport){display:none!important}
+#dashboard:has(#boardCaseReport:not([hidden])){display:block!important;background:#fff!important;height:auto!important;overflow:visible!important}
+#boardCaseReport{position:static;width:auto;margin:0;padding:0;color:#111;background:white;border:0;border-radius:0;box-shadow:none;overflow:visible}
+#boardCaseReport .case-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
+#boardCaseReport .case-index{grid-template-columns:repeat(2,minmax(0,1fr))}
+#boardCaseReport .case-card,#boardCaseReport .case-index-item{background:white;color:#111;border-color:#777;break-inside:avoid;page-break-inside:avoid;padding:9px}
+#boardCaseReport .case-head{break-inside:avoid;page-break-inside:avoid}
+#boardCaseReport h2,#boardCaseReport h3,#boardCaseReport b,#boardCaseReport label,#boardCaseReport .case-kicker{color:#111!important}
+#boardCaseReport h3{break-after:avoid-page;page-break-after:avoid}
+#boardCaseReport h3+.case-note{break-before:avoid-page;page-break-before:avoid;break-inside:avoid}
+#boardCaseReport button{display:none}#boardCaseReport .case-photo-button:not([hidden]){display:block;border:0;padding:0;background:transparent}#boardCaseReport .case-enlarge,#case-photo-dialog{display:none!important}
+#boardCaseReport .case-photo{max-height:500px}#boardCaseReport .case-map-wrap{outline-color:#777}
+#boardCaseReport .case-note{color:#333}#boardCaseReport .case-total{color:#111!important}
+#boardCaseReport input,#boardCaseReport select{color:#111!important;background:#fff!important;border:1px solid #777}#boardCaseReport input::placeholder{color:#555!important;opacity:1}
+#boardCaseReport .case-number{background:#fff;color:#111;border:1px solid #777}
+}
 `;document.head.appendChild(s)}
 function ensure(){var box=E('boardCaseReport');if(box)return box;var anchor=E('blueprintBox');if(!anchor)return null;style();box=document.createElement('section');box.id='boardCaseReport';box.setAttribute('aria-live','polite');anchor.closest('section').insertAdjacentElement('afterend',box);box.hidden=true;return box}
 function marketHTML(d){var m=market||{},metals=m.metals||{},rows=[['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['palladium','Palladium'],['iridium','Iridium']];return '<div class="case-grid">'+rows.map(function(row){var x=metals[row[0]]||{},ok=x.available&&number(x.price)>0;return '<div class="case-card"><b>'+row[1]+'</b><br>'+(ok?cash(x.price)+' / '+esc(x.unit||'unit'):'Market price unavailable')+'<br><span class="case-note">'+(ok?'Price date: '+esc(x.source_price_date||'unverified')+(x.stale?' • stale':''):'')+' • Recoverable quantity unmeasured</span></div>'}).join('')+'</div><p class="case-note">Scrap Radar market references are metal prices, not the amount in this board or a refiner payout. A yield or assay is required for metal-specific recovery dollars.</p>'}
