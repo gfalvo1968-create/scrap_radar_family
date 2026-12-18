@@ -64,6 +64,21 @@ try {
    const last=page.trim().split('\n').at(-1).trim();
    assert.doesNotMatch(last,/^(Numbered board map|Whole-board value worksheet|Selective and deeper recovery|Scrap Radar metal market context)$/,'section title orphaned');
  }
+ // Regression for the physical iPad: each non-photo section starts with its
+ // own heading and complete first/last card content, never on a photo page.
+ const sectionPage=(heading,required)=>{
+   const found=pages.map((page,i)=>page.includes(heading)?i:-1).filter(i=>i>=0);
+   assert.equal(found.length,1,heading+' occurs exactly once');
+   const n=found[0],content=pages[n].replace(/\s+/g,' ');
+   assert.ok(pages[n].trimStart().startsWith(heading),heading+' begins its own page');
+   for(const phrase of required)assert.ok(content.includes(phrase),heading+' retains '+phrase);
+   assert.ok(!imagePages.includes(n+1),heading+' not stranded below a photo');
+   return n;
+ };
+ const valuePage=sectionPage('Whole-board value worksheet',['Estimated value','Buyer board category','Board weight (grams)','No whole-board estimate']);
+ const recoveryPage=sectionPage('Selective and deeper recovery',['SELL WHOLE','SELECTIVE HARVEST','DEEPER RECOVERY','assay and refiner terms matter.']);
+ const marketPage=sectionPage('Scrap Radar metal market context',['Gold','Silver','Platinum','Palladium','Iridium','Recoverable quantity unmeasured']);
+ assert.ok(valuePage<recoveryPage&&recoveryPage<marketPage,'sections appear in order');
  assert.match(txt,/Whole-board value worksheet/);assert.match(txt,/Scrap Radar metal market context/);
  assert.doesNotMatch(txt,/Click to enlarge|Print \/ Save PDF|Two-Sided Board Scan/);
  const bbox=command('pdftotext',['-bbox',dest,'-']);
