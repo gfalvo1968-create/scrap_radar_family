@@ -3,6 +3,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),asse
 const {spawn,spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const fixture=fs.readFileSync('tests/fixtures/Board_Sense_Offline_iPad_Test.html','utf8');
 assert.match(fixture,/connect-src 'none'/);
+assert.match(fixture,/Offline iPad report correction v16/);
 assert.doesNotMatch(fixture,/<input[^>]+type=["']file["']/);
 const chrome=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync(x,['--version'],{encoding:'utf8'}).status===0);
 assert.ok(chrome,'Working Chromium required');
@@ -13,6 +14,23 @@ const test=`
  E('testresult').textContent='START';
  const expected=matchMedia('(orientation: portrait)').matches?'portrait':'landscape';
  check(q('#boardCaseReport .case-photo').length===6,'six report photos');
+ // Verify actual screen text rectangles, not just CSS declarations.
+ const identity=q('#boardCaseReport .case-card').find(x=>x.textContent.includes('Board identity'));
+ const status=Array.from(identity.childNodes).find(n=>n.nodeType===3&&n.textContent.includes('OPERATOR_CONFIRMED_SAME_BOARD'));
+ check(status,'same-board status text exists');
+ const originalStatus=status.textContent;
+ const checkStatusBounds=()=>{
+   const rect=identity.getBoundingClientRect(),range=document.createRange();
+   range.selectNodeContents(status);
+   const parts=Array.from(range.getClientRects());
+   check(parts.length>0&&parts.every(r=>r.left>=rect.left-1&&r.right<=rect.right+1),'status text remains inside card');
+   check(identity.scrollWidth<=identity.clientWidth+1,'identity card has no horizontal overflow');
+ };
+ checkStatusBounds();
+ status.textContent=originalStatus+'_SYNTHETIC_LONG_IDENTIFIER_FOR_SCREEN_WRAP_VERIFICATION_1234567890';
+ checkStatusBounds();
+ status.textContent=originalStatus;
+ checkStatusBounds();
  E('testresult').textContent='WAIT PREVIEWS';
  await Promise.all(q('#boardCaseReport .case-photo').map(x=>x.decode()));
  const buttons=q('#boardCaseReport .case-photo-button');
@@ -65,7 +83,7 @@ async function browserTest(file,width,height,orientation){
   assert.ok(!evaluated.exceptionDetails,JSON.stringify(evaluated.exceptionDetails));
   const result=await send('Runtime.evaluate',{expression:'document.getElementById("testresult").textContent',returnByValue:true});
   assert.equal(result.result.value,'PASS '+orientation);
-  console.log('PASS '+orientation+': six correct enlargements and closes, reference labels, tri-state Pay Dirt, grade, print callback, blocked analysis, reset.');
+  console.log('PASS '+orientation+': screen status wrapping, six correct enlargements and closes, reference labels, tri-state Pay Dirt, grade, print callback, blocked analysis, reset.');
  }finally{if(socket)socket.close();proc.kill();await Promise.race([new Promise(resolve=>proc.once('exit',resolve)),delay(2000)]);}
 }
 (async()=>{

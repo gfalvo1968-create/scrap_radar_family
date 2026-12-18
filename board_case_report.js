@@ -114,6 +114,11 @@ function style(){if(E('boardCaseReportStyle'))return;var s=document.createElemen
 #boardCaseReport .case-number{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#d6ff00;color:#090909;width:26px;height:26px;margin-right:7px;font-weight:bold}
 #boardCaseReport .case-note{color:#c2c8b4;font-size:.89rem}#boardCaseReport label{display:block;color:#d6ff00;font-weight:600}#boardCaseReport input,#boardCaseReport select{width:100%;padding:9px;margin:5px 0;color:white;background:#0b0f0b;border:1px solid #829a36;border-radius:7px;font-size:1rem}
 #boardCaseReport button{padding:9px 12px;border:1px solid #d6ff00;background:#141a10;color:#d6ff00;border-radius:8px;cursor:pointer}#boardCaseReport .case-total{font-size:1.35rem;color:#e7ff98;font-weight:bold}
+/* Screen-only: keep long unbroken status identifiers inside their report cards.
+   Leave the independently verified print pagination and image dimensions alone. */
+@media screen{
+#boardCaseReport .case-card,#boardCaseReport .case-index-item{min-width:0;max-width:100%;overflow-wrap:anywhere;word-wrap:break-word}
+}
 @media print{
 @page{margin:.4in}
 html,body{background:#fff!important;color:#111!important;margin:0!important}
