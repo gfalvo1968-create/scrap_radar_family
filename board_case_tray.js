@@ -78,7 +78,7 @@ function replaceCasePhoto(index,file){
   var error=caseFileError(file);
   if(error){E('uploadStatus').textContent=error;return false}
   if(caseFiles.indexOf(file)>=0){E('uploadStatus').textContent='Choose a distinct replacement photograph.';return false}
-  closeCasePhotoViewer();caseMaterialBlueprints.clear();caseFiles[index]=file;clearPendingCase();
+  closeCasePhotoViewer();clearCaseInspectionEvidence();caseFiles[index]=file;clearPendingCase();
   duplicateViews=duplicateViews.filter(function(n){return n!==index+1});
   clearMissionState();
   E('uploadStatus').textContent='Photo '+(index+1)+' replaced. Other photos retained. '+(duplicateViews.length?'Replace remaining flagged photos.':'Ready for a new verification request. No analysis submitted by this edit. A successful new analysis uses the normal allowance. A prior reservation may need to expire before a fresh request is accepted.');
@@ -193,6 +193,7 @@ function objectGateStopHTML(d,p){
 // Local-only inspection. Exact File identity, never filename or server calls.
 var casePreviewUrls=new Map();
 var caseMaterialBlueprints=new Map();
+var caseComparisonEvidence=null;
 var materialSymbols=['Au','Ag','Cu','Pd','Pt'];
 function materialBlueprint(view){
   var b=view&&view.board_blueprint,g=view&&view.object_gate,s=b&&b.coordinate_space;
@@ -332,9 +333,86 @@ function setupCaseMarkerDetails(file,b,svg,symbol,node){
   });
 }
 
+function clearCaseInspectionEvidence(){caseMaterialBlueprints.clear();caseComparisonEvidence=null}
+ // Only disclose metrics actually emitted by the current backend. These are
+ // visual geometry diagnostics, never independent physical identity evidence.
+function comparisonMetrics(m){
+  if(!m||m.independent_physical_identity_verified!==false||!['overlapping_view_candidate','inconclusive','insufficient_image_features','duplicate_upload'].includes(m.status))return null;
+  var out={status:m.status};
+  for(var k of ['mutual_matches','geometric_inliers']){
+    if(m[k]!=null){if(!Number.isSafeInteger(m[k])||m[k]<0||m[k]>10000)return null;out[k]=m[k]}
+  }
+  if(out.geometric_inliers!=null&&(out.mutual_matches==null||out.geometric_inliers>out.mutual_matches))return null;
+  if(m.inlier_fraction!=null){if(typeof m.inlier_fraction!=='number'||!Number.isFinite(m.inlier_fraction)||m.inlier_fraction<0||m.inlier_fraction>1)return null;out.inlier_fraction=m.inlier_fraction}
+  if(m.inlier_spread!=null){if(!Array.isArray(m.inlier_spread)||m.inlier_spread.length!==2||!m.inlier_spread.every(function(n){return typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1}))return null;out.inlier_spread=m.inlier_spread.slice()}
+  if(out.status==='overlapping_view_candidate'&&(out.mutual_matches==null||out.geometric_inliers==null||out.inlier_fraction==null||!out.inlier_spread))return null;
+  return out;
+}
+function comparisonPairs(p,files){
+  var x=p&&p.combined&&p.combined.photo_overlap_diagnostics;
+  if(!p||p.status!=='success'||p.mode!=='same_board_multi_photo'||!x||x.independent_physical_identity_verified!==false||!['diagnostic_only','duplicate_uploads_detected'].includes(x.status)||!Array.isArray(x.pairs)||x.pairs.length>15||
+    !Array.isArray(p.views)||p.views.length!==files.length||p.views.some(function(v,i){return !v||v.view_number!==i+1}))return null;
+  var pairs=new Map(),seen=new Set();
+  x.pairs.forEach(function(r){
+    if(!r||!Array.isArray(r.views)||r.views.length!==2||!r.views.every(function(n){return Number.isSafeInteger(n)&&n>=1&&n<=files.length})||r.views[0]>=r.views[1])return;
+    var key=r.views.join(':');if(seen.has(key)){pairs.delete(key);return}seen.add(key);
+    var orb=comparisonMetrics(r);if(!orb)return;
+    var sift=r.sift_registration&&comparisonMetrics(r.sift_registration);
+    pairs.set(key,{orb:orb,sift:sift||null});
+  });
+  return {files:files.slice(),pairs:pairs};
+}
+function selectedComparison(a,b){
+  if(!Number.isInteger(a)||!Number.isInteger(b)||a===b||a<0||b<0||a>=caseFiles.length||b>=caseFiles.length||caseFiles[a]===caseFiles[b])return null;
+  var evidence=caseComparisonEvidence,metrics=null;
+  if(evidence&&evidence.files.length===caseFiles.length&&evidence.files.every(function(f,i){return f===caseFiles[i]}))metrics=evidence.pairs.get([Math.min(a,b)+1,Math.max(a,b)+1].join(':'))||null;
+  return {left:caseFiles[a],right:caseFiles[b],metrics:metrics};
+}
+function comparisonText(m,label){
+  if(!m)return '';
+  var names={overlapping_view_candidate:'Possible visual overlap',inconclusive:'Inconclusive',insufficient_image_features:'Insufficient image features',duplicate_upload:'Repeated upload'};
+  var parts=[label+': '+names[m.status]];
+  if(m.mutual_matches!=null)parts.push('mutual matches '+m.mutual_matches);
+  if(m.geometric_inliers!=null)parts.push('geometric inliers '+m.geometric_inliers);
+  if(m.inlier_fraction!=null)parts.push('inlier fraction '+m.inlier_fraction.toFixed(3));
+  if(m.inlier_spread)parts.push('feature spread '+m.inlier_spread.map(function(n){return n.toFixed(3)}).join(' × '));
+  return parts.join(' • ');
+}
+function closeCaseComparison(){
+  var d=E('caseCompareDialog');if(!d)return;
+  if(d.open)d.close();
+  ['caseCompareImageA','caseCompareImageB'].forEach(function(id){var img=E(id);if(img){img.removeAttribute('src');img.alt=''}});
+}
+function drawCaseComparison(){
+  var a=Number(E('caseCompareSelectA').value),b=Number(E('caseCompareSelectB').value),pair=selectedComparison(a,b),note=E('caseCompareEvidence');
+  ['A','B'].forEach(function(side){var img=E('caseCompareImage'+side),vp=E('caseCompareViewport'+side);img.removeAttribute('src');img.alt='';vp.scrollLeft=0;vp.scrollTop=0;E('caseCompareZoom'+side).value='1';img.style.width='100%';img.style.maxHeight='48vh'});
+  if(!pair){note.textContent='Choose two distinct loaded photographs.';return}
+  ['A','B'].forEach(function(side){var file=side==='A'?pair.left:pair.right,index=side==='A'?a:b,img=E('caseCompareImage'+side),url=casePreviewUrl(file);if(url){img.alt='Original photo '+(index+1)+': '+file.name;img.src=url}});
+  note.textContent=pair.metrics?[comparisonText(pair.metrics.orb,'ORB'),comparisonText(pair.metrics.sift,'SIFT')].filter(Boolean).join(' | ')+'. Visual matches cannot establish physical identity or change grading.':'No validated server matching metrics for this pair. Manual visual comparison only.';
+}
+function openCaseComparison(){
+  if(caseFiles.length<2)return;
+  closeCasePhotoViewer();
+  var d=E('caseCompareDialog');
+  if(!d){
+    d=document.createElement('dialog');d.id='caseCompareDialog';d.setAttribute('aria-labelledby','caseCompareTitle');
+    d.style.cssText='width:min(96vw,1200px);max-height:94vh;box-sizing:border-box;background:#101510;color:#e1ffdd;border:2px solid #39ff14;border-radius:12px;padding:12px;overflow:auto';
+    function pane(side){return '<section style="min-width:0;flex:1 1 240px;padding:6px"><label>Photo <select id="caseCompareSelect'+side+'" aria-label="Select photo '+side+'"></select></label> <label>Zoom <select id="caseCompareZoom'+side+'" aria-label="Zoom photo '+side+'"><option value="1">Fit</option><option value="2">2×</option><option value="3">3×</option></select></label><div id="caseCompareViewport'+side+'" style="overflow:auto;max-height:50vh;margin-top:8px;background:#050505"><img id="caseCompareImage'+side+'" alt="" style="display:block;width:100%;height:auto;max-height:48vh;object-fit:contain"></div></section>'}
+    d.innerHTML='<h2 id="caseCompareTitle">Compare original photos</h2><button type="button" id="caseCompareClose">Close</button><p>Local visual inspection only. Choose a board context view and a close-up to inspect markings. Zoom does not recover unreadable detail. Automatic marking recognition and geometric registration are not available in this build.</p><div style="display:flex;flex-wrap:wrap;gap:8px">'+pane('A')+pane('B')+'</div><p id="caseCompareEvidence" role="status"></p><p>Match visible package markings, orientation and component location manually. A matching layout is not proof of the same physical board, chip identity, composition, or value.</p>';
+    document.body.appendChild(d);E('caseCompareClose').onclick=closeCaseComparison;
+    ['A','B'].forEach(function(side){
+      E('caseCompareSelect'+side).onchange=drawCaseComparison;
+      E('caseCompareZoom'+side).onchange=function(){var z=Number(this.value);if(![1,2,3].includes(z))return;var img=E('caseCompareImage'+side);img.style.width=(z*100)+'%';img.style.maxWidth='none';img.style.maxHeight=z===1?'48vh':'none';E('caseCompareViewport'+side).scrollLeft=0;E('caseCompareViewport'+side).scrollTop=0};
+    });
+    d.addEventListener('close',function(){if(!d.open)closeCaseComparison()});
+  }
+  ['A','B'].forEach(function(side){var sel=E('caseCompareSelect'+side);sel.replaceChildren();caseFiles.forEach(function(file,i){var opt=document.createElement('option');opt.value=String(i);opt.textContent='Photo '+(i+1)+' • '+file.name;sel.appendChild(opt)});sel.value=side==='A'?'0':'1'});
+  drawCaseComparison();if(!d.open)d.showModal();
+}
 function setCaseMaterialBlueprints(p,files){
-  caseMaterialBlueprints.clear();
+  clearCaseInspectionEvidence();
   if(!p||!Array.isArray(p.views)||p.views.length!==files.length)return;
+  caseComparisonEvidence=comparisonPairs(p,files);
   p.views.forEach(function(v,i){if(v&&v.view_number===i+1){var b=materialBlueprint(v);if(b)caseMaterialBlueprints.set(files[i],b)}});
 }
 function drawCaseMaterial(file,symbol){
@@ -364,9 +442,11 @@ function casePreviewUrl(file){
   return casePreviewUrls.get(file);
 }
 function closeCasePhotoViewer(){
+  closeCaseComparison();
   var dialog=E('casePhotoViewer');if(dialog&&dialog.open)dialog.close();
 }
 function openCasePhoto(index){
+  closeCaseComparison();
   var file=caseFiles[index];if(!file)return;
   var url=casePreviewUrl(file);if(!url)return;
   var dialog=E('casePhotoViewer');
@@ -395,9 +475,10 @@ function tray(){
   var b=E('caseTray');if(!b)return;
   syncCasePreviewUrls();
   if(!caseFiles.length){b.innerHTML='<span class="muted">Case tray empty. Add 2–6 photos of the same board.</span>';return}
-  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+caseFiles.map(function(f,i){var flagged=duplicateViews.indexOf(i+1)>=0,replaceable=correctionAllowed(i);return '<div class="blueprint-item"'+(flagged?' style="border:2px solid #ffd700"':'')+'><button type="button" data-view="'+i+'" aria-label="Inspect photo '+(i+1)+'" style="display:inline-flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap">'+(casePreviewUrl(f)?'<img class="staging-file-preview" src="'+safe(casePreviewUrl(f))+'" alt="" style="width:88px;height:66px;object-fit:cover;border:1px solid #39ff14;border-radius:8px">':'')+'<span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> Inspect</button> '+(replaceable?(flagged?'<b>Replacement requested</b> ':'')+'<label>Replace photo '+(i+1)+' <input type="file" accept="image/*" data-replace="'+i+'"></label>':'')+(correctionEditLocked()||duplicateViews.length?'':' <button type="button" data-rm="'+i+'">Remove</button>')+'</div>'}).join('');
+  b.innerHTML='<b>'+caseFiles.length+'/6 photos loaded</b>'+(caseFiles.length>=2?'<div><button type="button" id="caseCompareOpen">Compare two original photos</button></div>':'')+caseFiles.map(function(f,i){var flagged=duplicateViews.indexOf(i+1)>=0,replaceable=correctionAllowed(i);return '<div class="blueprint-item"'+(flagged?' style="border:2px solid #ffd700"':'')+'><button type="button" data-view="'+i+'" aria-label="Inspect photo '+(i+1)+'" style="display:inline-flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap">'+(casePreviewUrl(f)?'<img class="staging-file-preview" src="'+safe(casePreviewUrl(f))+'" alt="" style="width:88px;height:66px;object-fit:cover;border:1px solid #39ff14;border-radius:8px">':'')+'<span class="blueprint-number">'+(i+1)+'</span><span class="blueprint-title">'+safe(f.name)+'</span> Inspect</button> '+(replaceable?(flagged?'<b>Replacement requested</b> ':'')+'<label>Replace photo '+(i+1)+' <input type="file" accept="image/*" data-replace="'+i+'"></label>':'')+(correctionEditLocked()||duplicateViews.length?'':' <button type="button" data-rm="'+i+'">Remove</button>')+'</div>'}).join('');
+  var compare=E('caseCompareOpen');if(compare)compare.onclick=openCaseComparison;
   Array.prototype.forEach.call(b.querySelectorAll('[data-view]'),function(x){x.onclick=function(){openCasePhoto(Number(x.getAttribute('data-view')))}});
-  Array.prototype.forEach.call(b.querySelectorAll('[data-rm]'),function(x){x.onclick=function(){if(correctionEditLocked()||duplicateViews.length)return;closeCasePhotoViewer();caseMaterialBlueprints.clear();caseFiles.splice(Number(x.getAttribute('data-rm')),1);clearPendingCase();duplicateViews=[];if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;tray()}});
+  Array.prototype.forEach.call(b.querySelectorAll('[data-rm]'),function(x){x.onclick=function(){if(correctionEditLocked()||duplicateViews.length)return;closeCasePhotoViewer();clearCaseInspectionEvidence();caseFiles.splice(Number(x.getAttribute('data-rm')),1);clearPendingCase();duplicateViews=[];if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;tray()}});
   Array.prototype.forEach.call(b.querySelectorAll('[data-replace]'),function(x){x.onchange=function(){
     if(!x.files||!x.files.length)return;
     var index=Number(x.getAttribute('data-replace'));
@@ -426,7 +507,7 @@ function addFiles(files){
     if(accepted.length>=room){skipped++;return}
     accepted.push(f)
   });
-  if(accepted.length){closeCasePhotoViewer();caseMaterialBlueprints.clear();clearPendingCase();}
+  if(accepted.length){closeCasePhotoViewer();clearCaseInspectionEvidence();clearPendingCase();}
   accepted.forEach(function(f){caseFiles.push(f)});
   var status=accepted.length+' photo'+(accepted.length===1?'':'s')+' added. '+caseFiles.length+'/6 loaded.';
   if(skipped)status+=' '+skipped+' extra skipped (six-photo limit).';
@@ -571,7 +652,7 @@ async function run(){
     E('uploadStatus').textContent='A new photo set must be verified first. Uncheck same-board confirmation and submit only when ready to use the normal allowance.';return;
   }
   correctionReview=null;
-  hideCaseRecovery();closeCasePhotoViewer();caseMaterialBlueprints.clear();
+  hideCaseRecovery();closeCasePhotoViewer();clearCaseInspectionEvidence();
   try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
   var submittedFiles=caseFiles.slice(),retryCaseId=pendingCaseId,outcomeUncertain=false;caseRunPending=true;
   var btn=E('analyzeCaseBtn');btn.disabled=true;if(E('caseItemKind'))E('caseItemKind').disabled=true;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=true;E('uploadStatus').textContent='SPIKE is verifying board identity before reconciling '+caseFiles.length+' views...';
@@ -689,7 +770,7 @@ function clearMissionState(){
 }
 function reset(){
   if(caseRunPending){E('uploadStatus').textContent='Wait for this analysis to finish before starting a new case.';return}
-  closeCasePhotoViewer();caseMaterialBlueprints.clear();caseFiles=[];duplicateViews=[];correctionReview=null;clearPendingCase();['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
+  closeCasePhotoViewer();clearCaseInspectionEvidence();caseFiles=[];duplicateViews=[];correctionReview=null;clearPendingCase();['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
   if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
   if(E('caseItemKind'))E('caseItemKind').value='auto';
   clearMissionState();
@@ -703,7 +784,7 @@ function install(){
   ensureBreakdownPanel();
   s.innerHTML='<h2>📷 SPIKE Multi-Photo Board Case</h2><p><b>One physical board, several views.</b> SPIKE verifies case identity first, then gives three separate answers: identity, recovery, and economics.</p><div class="side-box"><b>Fast batch:</b> Select 2–6 saved photos together.<br><input type="file" id="casePhotos" accept="image/*" multiple><button type="button" id="addCasePhotosBtn">＋ Add Selected Photos</button><br><br><b>Single-photo fallback:</b><br><input type="file" id="casePhoto" accept="image/*"><button type="button" id="addCasePhotoBtn">＋ Add One Photo</button><div id="caseTray" style="margin-top:12px"></div></div><p><label><input type="checkbox" id="sameBoardConfirmation"> I confirm every photo shows the same physical board (front, back, or close-up).</label><br><small>Use this when SPIKE is uncertain. It cannot override clear evidence of separate boards; the result is marked user-confirmed.</small></p><div class="scan-actions"><button type="button" id="analyzeCaseBtn">Verify & Analyze Board Case</button><button type="button" id="resetCaseBtn">Start New Board</button></div><p id="uploadStatus" role="status">Ready. Add 2–6 photos of one board.</p><button type="button" id="caseCheckAllowanceBtn" hidden style="display:none">Check current allowance</button> <button type="button" id="caseRecoverReportBtn" hidden style="display:none">Recover completed report</button>';
   var choice=document.createElement('p');choice.innerHTML='<label>Item being inspected <select id="caseItemKind"><option value="auto">Whole board / automatic detection</option><option value="processor">Loose processor / CPU (I identified it)</option></select></label><br><small>Use processor mode for opened or damaged CPU packages. This records your identification and withholds board pricing.</small>';s.insertBefore(choice,E('casePhotos').closest('.side-box'));
-  E('caseItemKind').onchange=function(){if(correctionEditLocked()){this.value='auto';return}correctionReview=null;closeCasePhotoViewer();caseMaterialBlueprints.clear();clearPendingCase()};
+  E('caseItemKind').onchange=function(){if(correctionEditLocked()){this.value='auto';return}correctionReview=null;closeCasePhotoViewer();clearCaseInspectionEvidence();clearPendingCase()};
   E('addCasePhotosBtn').onclick=addBatch;E('addCasePhotoBtn').onclick=addSingle;E('analyzeCaseBtn').onclick=run;E('resetCaseBtn').onclick=reset;E('caseCheckAllowanceBtn').onclick=checkCaseAllowance;E('caseRecoverReportBtn').onclick=recoverCaseReport;tray();
   var v=document.querySelector('.version-stamp');if(v)v.textContent='Harbor Rich Dashboard • SPIKE Case Tray v1.2 • Stop Merge / Keep Investigating'
 }

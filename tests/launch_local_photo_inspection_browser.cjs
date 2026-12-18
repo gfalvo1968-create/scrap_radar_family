@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   const canvas=document.createElement('canvas');canvas.width=180;canvas.height=110;
   const ctx=canvas.getContext('2d'),photos=new DataTransfer(),views=[];
   for(let i=1;i<=6;i++){ctx.fillStyle='rgb('+(i*30)+',90,40)';ctx.fillRect(0,0,180,110);ctx.fillStyle='white';ctx.fillText('FIXTURE '+i,25,40);const url=canvas.toDataURL('image/jpeg');const bytes=Uint8Array.from(atob(url.split(',')[1]),x=>x.charCodeAt(0));photos.items.add(new File([bytes],'same.jpg',{type:'image/jpeg'}));views.push({view_number:i,board:'Photo '+i,object_gate:{mode:'board'},board_blueprint:{available:true,frame_identity_gate:{block_analysis:false},image_url:url,coordinate_space:{kind:'source_image_pixels',width:180,height:110,preview_width:180,preview_height:110},component_index:[{number:i,detector_label:'Plated contact / keypad pad',label:'Contact candidate',box:{x:15,y:15,w:30,h:25}}]}})}
-  const original={status:'success',mode:'same_board_multi_photo',photo_count:6,views,combined:{board_type:'General PCB',grade:'MEDIUM',same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}},allowance_consumed:true};
+  const original={status:'success',mode:'same_board_multi_photo',photo_count:6,views,combined:{board_type:'General PCB',grade:'MEDIUM',photo_overlap_diagnostics:{status:'diagnostic_only',independent_physical_identity_verified:false,pairs:[{views:[1,6],status:'inconclusive',mutual_matches:18,independent_physical_identity_verified:false,sift_registration:{status:'inconclusive',mutual_matches:19,independent_physical_identity_verified:false}}]},same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}},allowance_consumed:true};
   let used=0,analysis=0,reads=0,receipt=null,restored=null;
   window.addEventListener('boardSenseCaseReport',e=>{if(!e.detail.blocked)restored=e.detail.payload});
   window.fetch=async function(url,o={}){
@@ -33,6 +33,16 @@ document.addEventListener('DOMContentLoaded',async function(){
   const previews=Array.from(document.querySelectorAll('#caseTray [data-view]'));check(previews.length===6,'six original inspection buttons');
   const sources=previews.map(b=>b.querySelector('img').src);check(new Set(sources).size===6,'same filenames retain distinct source URLs');
   for(let i=0;i<6;i++){previews[i].click();check(E('casePhotoViewer').open,'original dialog '+i);check(E('casePhotoFull').src===sources[i],'exact original file '+i);await E('casePhotoFull').decode();E('closeCasePhotoViewer').click();}
+  E('caseCompareOpen').click();check(E('caseCompareDialog').open,'comparison opens');
+  E('caseCompareSelectB').value='5';E('caseCompareSelectB').dispatchEvent(new Event('change'));
+  check(E('caseCompareImageA').src===sources[0]&&E('caseCompareImageB').src===sources[5],'exact first and sixth originals side by side');
+  await Promise.all([E('caseCompareImageA').decode(),E('caseCompareImageB').decode()]);
+  check(E('caseCompareEvidence').textContent.includes('No validated server matching metrics'),'pre-analysis comparison has no invented matching');
+  E('caseCompareZoomB').value='3';E('caseCompareZoomB').dispatchEvent(new Event('change'));
+  check(E('caseCompareImageB').style.width==='300%'&&E('caseCompareImageA').style.width==='100%','independent zoom');
+  E('caseCompareSelectA').value='5';E('caseCompareSelectA').dispatchEvent(new Event('change'));
+  check(!E('caseCompareImageA').getAttribute('src')&&!E('caseCompareImageB').getAttribute('src'),'same photo pair rejected');
+  E('caseCompareClose').click();check(!E('caseCompareDialog').open,'comparison closes');
   check(analysis===0&&reads===0&&used===0,'original inspection did not consume analysis');
   E('analyzeCaseBtn').click();
   await wait(()=>!E('caseRecoverReportBtn').hidden,'recovery offer');
@@ -49,7 +59,14 @@ document.addEventListener('DOMContentLoaded',async function(){
   E('caseMarkerList').querySelector('button').click();await wait(()=>!!E('caseMarkerDetail').querySelector('canvas'),'original crop');
   const closeup=E('caseMarkerDetail').querySelector('canvas');check(closeup.width>0&&closeup.height>0,'clean original crop');
   E('closeCasePhotoViewer').click();check(analysis===1&&reads===1&&used===1,'crop inspection never analyzes');
+  E('caseCompareOpen').click();E('caseCompareSelectB').value='5';E('caseCompareSelectB').dispatchEvent(new Event('change'));
+  check(E('caseCompareEvidence').textContent.includes('ORB: Inconclusive • mutual matches 18')&&E('caseCompareEvidence').textContent.includes('SIFT: Inconclusive • mutual matches 19'),'exact recovered pair metrics');
+  E('caseCompareSelectB').value='4';E('caseCompareSelectB').dispatchEvent(new Event('change'));
+  check(E('caseCompareEvidence').textContent.includes('No validated server matching metrics'),'other pair has no invented metrics');
+  check(analysis===1&&reads===1&&used===1,'comparison never analyzes');
   E('resetCaseBtn').click();check(!E('caseTray').querySelector('[data-view]'),'reset removes original previews');
+  check(!E('caseCompareDialog').open&&!E('caseCompareImageA').getAttribute('src')&&!E('caseCompareImageB').getAttribute('src'),'reset closes comparison and releases displayed images');
+
   E('result').textContent='SPIKE_INSPECTION_BROWSER_PASS';
  }catch(e){E('result').textContent='FAIL: '+e.message}
 });
