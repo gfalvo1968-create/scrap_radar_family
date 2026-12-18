@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Board Sense Staging</title><style>html,body,#bs{margin:0;width:100%;height:100%;border:0;background:#050505}body{overflow:hidden}#bs{display:block}</style></head><body><iframe id="bs" src="board_sense.html?v=case40" title="Board Sense Staging"></iframe><script>
+<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Board Sense Staging</title><style>html,body,#bs{margin:0;width:100%;height:100%;border:0;background:#050505}body{overflow:hidden}#bs{display:block}</style></head><body><iframe id="bs" src="board_sense.html?v=case41" title="Board Sense Staging"></iframe><script>
 (function(){
   var frame=document.getElementById('bs');
   var STAGING_API='https://boardsensestaging-staging.up.railway.app';
@@ -106,7 +106,7 @@
         var opts=Object.assign({},init||{});
         var headers=new w.Headers(opts.headers||(input&&input.headers)||{});
         headers.delete('x-board-sense-tester-key');
-        if(['/analyze','/analyze-case','/analyze-pair','/analyze-spike-pair','/free-usage','/internal/reference-library/verify'].indexOf(parsed.pathname)!==-1){
+        if(['/analyze','/analyze-case','/analyze-pair','/analyze-spike-pair','/free-usage'].indexOf(parsed.pathname)!==-1){
           var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
           if(key)headers.set('x-board-sense-tester-key',key);
         }
@@ -121,22 +121,10 @@
     banner.style.cssText='padding:10px;background:#332600;color:#ffd700;border:1px solid #ffd700;font:bold 13px monospace;overflow-wrap:anywhere';
     d.body.prepend(banner);
     if(!d.getElementById('spikeLibraryVerifyBtn')){
-      var verify=d.createElement('button');verify.id='spikeLibraryVerifyBtn';verify.type='button';verify.textContent='Verify SPIKE library';verify.style.cssText='margin:8px;padding:10px;border:1px solid #ffd700;background:#111;color:#ffd700;border-radius:8px';
-      var output=d.createElement('div');output.id='spikeLibraryVerifyResult';output.setAttribute('role','status');output.textContent='Library verification is separate from board analysis.';
-      verify.onclick=async function(){
-        var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
-        if(!key.trim()){output.textContent='Save tester access first.';return}
-        verify.disabled=true;output.textContent='Verifying private library…';
-        try{
-          var res=await w.fetch(STAGING_API+'/internal/reference-library/verify',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
-          var data=await res.json();
-          if(res.ok&&data.status==='verified'&&[data.verified_count,data.approved_count].every(function(n){return Number.isSafeInteger(n)&&n>=0}))output.textContent='Verified: '+data.verified_count+' | Approved: '+data.approved_count+' | Recognition: '+(data.recognition_enabled===true?'enabled':'not established');
-          else output.textContent='Verification not completed. Check tester access and staging.';
-        }catch(_){output.textContent='Verification request failed. Check staging connection.'}
-        finally{verify.disabled=false}
-      };
+      var verify=d.createElement('button');verify.id='spikeLibraryVerifyBtn';verify.type='button';verify.textContent='Verify SPIKE library';verify.disabled=true;verify.style.cssText='margin:8px;padding:10px;border:1px solid #888;background:#111;color:#aaa;border-radius:8px';
+      var output=d.createElement('div');output.id='spikeLibraryVerifyResult';output.setAttribute('role','status');output.textContent='Private library verification requires the reference-library backend integration. No verification has been attempted.';
       banner.appendChild(verify);banner.appendChild(output);
-      var notice=d.createElement('div');notice.textContent='Experimental reference inspection on new analysis is paused pending protected-receipt compatibility verification. Existing accepted reference evidence remains inspectable.';banner.appendChild(notice);
+      var notice=d.createElement('div');notice.textContent='Experimental reference scanning is not enabled on the verified recovery backend. Accepted matching evidence can be inspected locally; no analysis or allowance is used by inspection.';banner.appendChild(notice);
     }
     if(d.getElementById('boardSenseTesterAccessBtn'))return;
     var btn=d.createElement('button');btn.id='boardSenseTesterAccessBtn';btn.type='button';var saved='';try{saved=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}btn.textContent=saved?'✅ STAGING • Tester Access Saved':'🧪 STAGING • Tester Access';btn.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;padding:10px 14px;border-radius:12px;border:1px solid #ffd700;background:#111;color:#ffd700;font-weight:700;box-shadow:0 0 14px rgba(255,215,0,.35)';btn.onclick=function(){var existing='';try{existing=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}var entered=w.prompt(existing?'Tester access is already saved. Enter a NEW key to replace it. Leave blank to keep it. Type CLEAR to disable.':'Enter the Board Sense tester key.','');if(entered===null)return;entered=String(entered).trim();try{if(existing&&!entered){btn.textContent='✅ STAGING • Tester Access Saved';return}if(entered.toUpperCase()==='CLEAR'){w.localStorage.removeItem(TESTER_STORAGE_KEY);btn.textContent='🧪 STAGING • Tester Access';return}if(entered){w.localStorage.setItem(TESTER_STORAGE_KEY,entered);btn.textContent='✅ STAGING • Tester Access Saved'}}catch(_){w.alert('Tester key could not be saved on this browser.')}};d.body.appendChild(btn);
@@ -246,7 +234,7 @@
       finally{button.disabled=false;input.disabled=false}
     });
   }
-  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=31',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=18')})})}
+  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=32',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=18')})})}
   function loadSpikeDual(d){add(d,'spikeDualLoader','board_spike_dual_staging.js?v=5')}
   function loadTargetArea(d){add(d,'targetAreaDisplayLoader','board_target_area_patch.js?v=2',function(){loadSpikeDual(d)})}
   frame.addEventListener('load',function(){try{var d=this.contentDocument;if(!d)return;installTesterAccess(d);add(d,'inspectionTargetLoader','board_inspection_target.js?v=4',function(){loadTargetArea(d)});if(d.getElementById('spikeScrapBridgeLoader')){loadTray(d);return}var b=d.createElement('script');b.id='spikeScrapBridgeLoader';b.src='board_scrap_bridge.js?v=3';b.async=false;b.onload=function(){loadTray(d)};b.onerror=function(){loadTray(d)};d.body.appendChild(b)}catch(e){console.error('Board Sense staging injection failed',e)}});

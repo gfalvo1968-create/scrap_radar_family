@@ -349,8 +349,22 @@ function comparisonMetrics(m){
   if(out.status==='overlapping_view_candidate'&&(out.mutual_matches==null||out.geometric_inliers==null||out.inlier_fraction==null||!out.inlier_spread))return null;
   return out;
 }
+// Registration targets are normalized inspection hints from the exact accepted
+// photo pair. They never establish physical identity or change any report data.
+function inspectionLandmarks(g){
+  if(!g||g.status!=='same_face_overlap_candidate'||g.inspection_only!==true||g.independent_physical_identity_verified!==false||
+    !Number.isSafeInteger(g.mutual_matches)||!Number.isSafeInteger(g.inliers)||g.inliers<24||g.mutual_matches<g.inliers||g.mutual_matches>10000||
+    typeof g.inlier_fraction!=='number'||!Number.isFinite(g.inlier_fraction)||g.inlier_fraction<.68||g.inlier_fraction>1||
+    !Array.isArray(g.coverage)||g.coverage.length!==2||!g.coverage.every(function(n){return typeof n==='number'&&Number.isFinite(n)&&n>=.25&&n<=1})||
+    !Array.isArray(g.inspection_targets)||g.inspection_targets.length>4)return [];
+  function box(b){return Array.isArray(b)&&b.length===4&&b.every(function(x){return typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1})&&b[2]>b[0]&&b[3]>b[1]}
+  return g.inspection_targets.filter(function(t){return t&&t.inspection_only===true&&box(t.view_a_box)&&box(t.view_b_box)}).map(function(t){return {a:t.view_a_box.slice(),b:t.view_b_box.slice()}});
+}
 function comparisonPairs(p,files){
   var x=p&&p.combined&&p.combined.photo_overlap_diagnostics;
+  // Legacy inspection-only metadata was top-level. Accept it only in isolated staging.
+  var staging=protectedRecoveryEnabled();
+  if(!x&&staging)x=p&&p.photo_overlap_diagnostics;
   if(!p||p.status!=='success'||p.mode!=='same_board_multi_photo'||!x||x.independent_physical_identity_verified!==false||!['diagnostic_only','duplicate_uploads_detected'].includes(x.status)||!Array.isArray(x.pairs)||x.pairs.length>15||
     !Array.isArray(p.views)||p.views.length!==files.length||p.views.some(function(v,i){return !v||v.view_number!==i+1}))return null;
   var pairs=new Map(),seen=new Set();
@@ -359,7 +373,9 @@ function comparisonPairs(p,files){
     var key=r.views.join(':');if(seen.has(key)){pairs.delete(key);return}seen.add(key);
     var orb=comparisonMetrics(r);if(!orb)return;
     var sift=r.sift_registration&&comparisonMetrics(r.sift_registration);
-    pairs.set(key,{orb:orb,sift:sift||null});
+    var pair={orb:orb,sift:sift||null};
+    if(staging&&p.photo_count===files.length&&x.status==='diagnostic_only'&&r.status!=='duplicate_upload'&&r.exact_duplicate!==true&&r.visual_duplicate_candidate!==true)pair.landmarks=inspectionLandmarks(r.spike_glass_registration);
+    pairs.set(key,pair);
   });
   return {files:files.slice(),pairs:pairs};
 }
@@ -379,6 +395,43 @@ function comparisonText(m,label){
   if(m.inlier_spread)parts.push('feature spread '+m.inlier_spread.map(function(n){return n.toFixed(3)}).join(' × '));
   return parts.join(' • ');
 }
+function clearComparisonLandmarks(){var el=E('caseCompareLandmarks');if(el){el.replaceChildren();el.hidden=true}}
+function displayComparisonLandmarks(pair,a,b){
+  var el=E('caseCompareLandmarks');if(!el)return;clearComparisonLandmarks();
+  var targets=pair&&pair.metrics&&pair.metrics.landmarks;
+  if(!targets||!targets.length)return;
+  el.hidden=false;var btn=document.createElement('button');btn.type='button';btn.textContent='Inspect matched regions';el.appendChild(btn);
+  var output=document.createElement('div');output.setAttribute('role','status');el.appendChild(output);
+  btn.onclick=async function(){
+    btn.disabled=true;output.replaceChildren();
+    var note=document.createElement('p');note.textContent='Approximate local crops of registered visual landmarks; not component identification or proof of physical identity. No new analysis.';output.appendChild(note);
+    function current(){return btn.parentNode===el&&E('caseCompareDialog')&&E('caseCompareDialog').open&&Number(E('caseCompareSelectA').value)===a&&Number(E('caseCompareSelectB').value)===b&&selectedComparison(a,b)&&selectedComparison(a,b).metrics===pair.metrics}
+    try{
+      for(var i=0;i<targets.length;i++){
+        if(!current())return;
+        var title=document.createElement('p');title.textContent='Registered landmark '+(i+1);output.appendChild(title);
+        var row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap';output.appendChild(row);
+        for(var j=0;j<2;j++){
+          var file=j===0?pair.left:pair.right,box=targets[i][(j===0)===(a<b)?'a':'b'];
+          var bitmap=await window.createImageBitmap(file);
+          try{
+            if(!current())return;
+            var x=box[0]*bitmap.width,y=box[1]*bitmap.height,w=(box[2]-box[0])*bitmap.width,h=(box[3]-box[1])*bitmap.height;
+            if(w<1||h<1)throw Error('Invalid crop');
+            var scale=Math.min(1,440/Math.max(w,h)),canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+            canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Photo '+((j===0?a:b)+1)+' registered landmark '+(i+1));
+            canvas.style.cssText='max-width:100%;max-height:220px;width:auto;height:auto';
+            var context=canvas.getContext('2d');if(!context)throw Error('Canvas unavailable');
+            context.drawImage(bitmap,x,y,w,h,0,0,canvas.width,canvas.height);
+            var col=document.createElement('div');col.style.cssText='flex:1;min-width:110px';var label=document.createElement('p');label.textContent='Photo '+((j===0?a:b)+1);col.appendChild(label);col.appendChild(canvas);row.appendChild(col);
+          }finally{bitmap.close()}
+        }
+      }
+    }catch(_){if(current()){output.replaceChildren();output.textContent='Local landmark preview unavailable. Inspect the original photographs instead.'}}
+    finally{if(current())btn.disabled=false}
+  };
+}
 function closeCaseComparison(){
   var d=E('caseCompareDialog');if(!d)return;
   if(d.open)d.close();
@@ -386,10 +439,12 @@ function closeCaseComparison(){
 }
 function drawCaseComparison(){
   var a=Number(E('caseCompareSelectA').value),b=Number(E('caseCompareSelectB').value),pair=selectedComparison(a,b),note=E('caseCompareEvidence');
+  clearComparisonLandmarks();
   ['A','B'].forEach(function(side){var img=E('caseCompareImage'+side),vp=E('caseCompareViewport'+side);img.removeAttribute('src');img.alt='';vp.scrollLeft=0;vp.scrollTop=0;E('caseCompareZoom'+side).value='1';img.style.width='100%';img.style.maxHeight='48vh'});
   if(!pair){note.textContent='Choose two distinct loaded photographs.';return}
   ['A','B'].forEach(function(side){var file=side==='A'?pair.left:pair.right,index=side==='A'?a:b,img=E('caseCompareImage'+side),url=casePreviewUrl(file);if(url){img.alt='Original photo '+(index+1)+': '+file.name;img.src=url}});
   note.textContent=pair.metrics?[comparisonText(pair.metrics.orb,'ORB'),comparisonText(pair.metrics.sift,'SIFT')].filter(Boolean).join(' | ')+'. Visual matches cannot establish physical identity or change grading.':'No validated server matching metrics for this pair. Manual visual comparison only.';
+  displayComparisonLandmarks(pair,a,b);
 }
 function openCaseComparison(){
   if(caseFiles.length<2)return;
@@ -399,7 +454,7 @@ function openCaseComparison(){
     d=document.createElement('dialog');d.id='caseCompareDialog';d.setAttribute('aria-labelledby','caseCompareTitle');
     d.style.cssText='width:min(96vw,1200px);max-height:94vh;box-sizing:border-box;background:#101510;color:#e1ffdd;border:2px solid #39ff14;border-radius:12px;padding:12px;overflow:auto';
     function pane(side){return '<section style="min-width:0;flex:1 1 240px;padding:6px"><label>Photo <select id="caseCompareSelect'+side+'" aria-label="Select photo '+side+'"></select></label> <label>Zoom <select id="caseCompareZoom'+side+'" aria-label="Zoom photo '+side+'"><option value="1">Fit</option><option value="2">2×</option><option value="3">3×</option></select></label><div id="caseCompareViewport'+side+'" style="overflow:auto;max-height:50vh;margin-top:8px;background:#050505"><img id="caseCompareImage'+side+'" alt="" style="display:block;width:100%;height:auto;max-height:48vh;object-fit:contain"></div></section>'}
-    d.innerHTML='<h2 id="caseCompareTitle">Compare original photos</h2><button type="button" id="caseCompareClose">Close</button><p>Local visual inspection only. Choose a board context view and a close-up to inspect markings. Zoom does not recover unreadable detail. Automatic marking recognition and geometric registration are not available in this build.</p><div style="display:flex;flex-wrap:wrap;gap:8px">'+pane('A')+pane('B')+'</div><p id="caseCompareEvidence" role="status"></p><p>Match visible package markings, orientation and component location manually. A matching layout is not proof of the same physical board, chip identity, composition, or value.</p>';
+    d.innerHTML='<h2 id="caseCompareTitle">Compare original photos</h2><button type="button" id="caseCompareClose">Close</button><p>Local visual inspection only. Choose a board context view and a close-up to inspect markings. Zoom does not recover unreadable detail. Automatic marking recognition is unavailable. '+(protectedRecoveryEnabled()?'Registered landmark crops appear only when validated server evidence is supplied.':'Geometric registration is not available in this build.')+'</p><div style="display:flex;flex-wrap:wrap;gap:8px">'+pane('A')+pane('B')+'</div><p id="caseCompareEvidence" role="status"></p><div id="caseCompareLandmarks" hidden></div><p>Match visible package markings, orientation and component location manually. A matching layout is not proof of the same physical board, chip identity, composition, or value.</p>';
     document.body.appendChild(d);E('caseCompareClose').onclick=closeCaseComparison;
     ['A','B'].forEach(function(side){
       E('caseCompareSelect'+side).onchange=drawCaseComparison;

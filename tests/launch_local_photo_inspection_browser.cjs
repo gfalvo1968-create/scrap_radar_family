@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   const canvas=document.createElement('canvas');canvas.width=180;canvas.height=110;
   const ctx=canvas.getContext('2d'),photos=new DataTransfer(),views=[];
   for(let i=1;i<=6;i++){ctx.fillStyle='rgb('+(i*30)+',90,40)';ctx.fillRect(0,0,180,110);ctx.fillStyle='white';ctx.fillText('FIXTURE '+i,25,40);const url=canvas.toDataURL('image/jpeg');const bytes=Uint8Array.from(atob(url.split(',')[1]),x=>x.charCodeAt(0));photos.items.add(new File([bytes],'same.jpg',{type:'image/jpeg'}));views.push({view_number:i,board:'Photo '+i,object_gate:{mode:'board'},board_blueprint:{available:true,frame_identity_gate:{block_analysis:false},image_url:url,coordinate_space:{kind:'source_image_pixels',width:180,height:110,preview_width:180,preview_height:110},component_index:[{number:i,detector_label:'Plated contact / keypad pad',label:'Contact candidate',box:{x:15,y:15,w:30,h:25}}]}})}
-  const original={status:'success',mode:'same_board_multi_photo',photo_count:6,views,combined:{board_type:'General PCB',grade:'MEDIUM',photo_overlap_diagnostics:{status:'diagnostic_only',independent_physical_identity_verified:false,pairs:[{views:[1,6],status:'inconclusive',mutual_matches:18,independent_physical_identity_verified:false,sift_registration:{status:'inconclusive',mutual_matches:19,independent_physical_identity_verified:false}}]},same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}},allowance_consumed:true};
+  const original={status:'success',mode:'same_board_multi_photo',photo_count:6,views,combined:{board_type:'General PCB',grade:'MEDIUM',photo_overlap_diagnostics:{status:'diagnostic_only',independent_physical_identity_verified:false,pairs:[{views:[1,6],status:'inconclusive',mutual_matches:18,independent_physical_identity_verified:false,sift_registration:{status:'inconclusive',mutual_matches:19,independent_physical_identity_verified:false},spike_glass_registration:{status:'same_face_overlap_candidate',inspection_only:true,independent_physical_identity_verified:false,mutual_matches:40,inliers:30,inlier_fraction:.75,coverage:[.4,.3],inspection_targets:[{inspection_only:true,view_a_box:[.1,.1,.2,.2],view_b_box:[.6,.5,.8,.7]}]}}]},same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}},allowance_consumed:true};
   let used=0,analysis=0,reads=0,receipt=null,restored=null;
   window.addEventListener('boardSenseCaseReport',e=>{if(!e.detail.blocked)restored=e.detail.payload});
   window.fetch=async function(url,o={}){
@@ -61,8 +61,20 @@ document.addEventListener('DOMContentLoaded',async function(){
   E('closeCasePhotoViewer').click();check(analysis===1&&reads===1&&used===1,'crop inspection never analyzes');
   E('caseCompareOpen').click();E('caseCompareSelectB').value='5';E('caseCompareSelectB').dispatchEvent(new Event('change'));
   check(E('caseCompareEvidence').textContent.includes('ORB: Inconclusive • mutual matches 18')&&E('caseCompareEvidence').textContent.includes('SIFT: Inconclusive • mutual matches 19'),'exact recovered pair metrics');
+  check(!E('caseCompareLandmarks').hidden,'registered landmarks available only for accepted matching pair');
+  E('caseCompareLandmarks').querySelector('button').click();
+  await wait(()=>E('caseCompareLandmarks').querySelectorAll('canvas').length===2,'paired landmark crops');
+  let crops=E('caseCompareLandmarks').querySelectorAll('canvas');check(crops[0].width===18&&crops[1].width===36,'normalized boxes mapped to separate original images');
+  check(crops[0].getAttribute('aria-label').startsWith('Photo 1')&&crops[1].getAttribute('aria-label').startsWith('Photo 6'),'paired labels');
+  E('caseCompareSelectA').value='5';E('caseCompareSelectA').dispatchEvent(new Event('change'));
+  E('caseCompareSelectB').value='0';E('caseCompareSelectB').dispatchEvent(new Event('change'));
+  E('caseCompareLandmarks').querySelector('button').click();
+  await wait(()=>E('caseCompareLandmarks').querySelectorAll('canvas').length===2,'reversed paired landmark crops');
+  crops=E('caseCompareLandmarks').querySelectorAll('canvas');check(crops[0].width===36&&crops[1].width===18,'reversed pair preserves exact photo crop');
+  E('caseCompareSelectA').value='0';E('caseCompareSelectA').dispatchEvent(new Event('change'));
   E('caseCompareSelectB').value='4';E('caseCompareSelectB').dispatchEvent(new Event('change'));
   check(E('caseCompareEvidence').textContent.includes('No validated server matching metrics'),'other pair has no invented metrics');
+  check(E('caseCompareLandmarks').hidden&&!E('caseCompareLandmarks').querySelector('canvas'),'unmatched pair clears crop evidence');
   check(analysis===1&&reads===1&&used===1,'comparison never analyzes');
   E('resetCaseBtn').click();check(!E('caseTray').querySelector('[data-view]'),'reset removes original previews');
   check(!E('caseCompareDialog').open&&!E('caseCompareImageA').getAttribute('src')&&!E('caseCompareImageB').getAttribute('src'),'reset closes comparison and releases displayed images');
