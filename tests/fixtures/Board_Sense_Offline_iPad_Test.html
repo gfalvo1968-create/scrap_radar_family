@@ -18,7 +18,7 @@
 </style></head><body>
 <div id="dashboard">
 <section class="fixture-panel">
-<h1>Board Sense | Offline iPad test</h1>
+<h1>Board Sense | Offline iPad print correction v13</h1>
 <p class="offline">OFFLINE • Synthetic images only • No uploads or live analysis</p>
 <p>These six illustrated test images are not real board results. The report renderer, enlargement controls, Pay Dirt and print layout are from the corrected development build.</p>
 <label for="fixture-pay">Pay Dirt fixture state</label>
@@ -179,6 +179,19 @@ body:has(#boardCaseReport:not([hidden]))> :not(#dashboard):not(#boardCaseReport)
 #dashboard:has(#boardCaseReport:not([hidden])){display:block!important;background:#fff!important;height:auto!important;overflow:visible!important}
 #boardCaseReport{position:static;width:auto;margin:0;padding:0;color:#111;background:white;border:0;border-radius:0;box-shadow:none;overflow:visible}
 #boardCaseReport .case-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
+/* Print-only: WebKit may fragment grid items even with break-inside:avoid.
+   Keep photo cards in block flow, start each pair on a fresh sheet, and
+   bound the rendered image so its heading and note can travel with it. */
+#boardCaseReport,#boardCaseReport .case-head>div,#boardCaseReport .case-card,#boardCaseReport .case-index-item{min-width:0;max-width:100%;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;white-space:normal}
+#boardCaseReport .case-map-title{break-before:page;page-break-before:always}
+#boardCaseReport .case-map-grid{display:block;margin:9px 0}
+#boardCaseReport .case-map-card{display:block;width:100%;margin:0 0 9px;overflow:visible;break-inside:avoid;page-break-inside:avoid;-webkit-column-break-inside:avoid}
+#boardCaseReport .case-map-card:nth-child(2n+3){break-before:page;page-break-before:always}
+#boardCaseReport .case-map-card>b{display:block;break-after:avoid-page;page-break-after:avoid;margin-bottom:5px}
+#boardCaseReport .case-map-card>b+br{display:none}
+#boardCaseReport .case-map-card .case-photo-button:not([hidden]),#boardCaseReport .case-map-card .case-map-wrap{break-inside:avoid;page-break-inside:avoid;max-width:100%}
+#boardCaseReport .case-map-card .case-metal-note{break-before:avoid-page;page-break-before:avoid;margin:5px 0 0}
+
 #boardCaseReport .case-index{grid-template-columns:repeat(2,minmax(0,1fr))}
 #boardCaseReport .case-card,#boardCaseReport .case-index-item{background:white;color:#111;border-color:#777;break-inside:avoid;page-break-inside:avoid;padding:9px}
 #boardCaseReport .case-head{break-inside:avoid;page-break-inside:avoid}
@@ -186,11 +199,15 @@ body:has(#boardCaseReport:not([hidden]))> :not(#dashboard):not(#boardCaseReport)
 #boardCaseReport h3{break-after:avoid-page;page-break-after:avoid}
 #boardCaseReport h3+.case-note{break-before:avoid-page;page-break-before:avoid;break-inside:avoid}
 #boardCaseReport button{display:none}#boardCaseReport .case-photo-button:not([hidden]){display:block;border:0;padding:0;background:transparent}#boardCaseReport .case-enlarge,#case-photo-dialog{display:none!important}
-#boardCaseReport .case-photo{max-height:500px}#boardCaseReport .case-map-wrap{outline-color:#777}
+#boardCaseReport .case-photo{max-height:2.25in;max-width:100%;width:auto;height:auto;object-fit:contain}#boardCaseReport .case-map-wrap{outline-color:#777}
 #boardCaseReport .case-note{color:#333}#boardCaseReport .case-total{color:#111!important}
 #boardCaseReport input,#boardCaseReport select{color:#111!important;background:#fff!important;border:1px solid #777}#boardCaseReport input::placeholder{color:#555!important;opacity:1}
 #boardCaseReport .case-number{background:#fff;color:#111;border:1px solid #777}
 }
+@media print and (orientation:landscape){
+#boardCaseReport .case-map-card:nth-child(n+2){break-before:page;page-break-before:always}
+}
+
 `;document.head.appendChild(s)}
 function ensure(){var box=E('boardCaseReport');if(box)return box;var anchor=E('blueprintBox');if(!anchor)return null;style();box=document.createElement('section');box.id='boardCaseReport';box.setAttribute('aria-live','polite');anchor.closest('section').insertAdjacentElement('afterend',box);box.hidden=true;return box}
 function marketHTML(d){var m=market||{},metals=m.metals||{},rows=[['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['palladium','Palladium'],['iridium','Iridium']];return '<div class="case-grid">'+rows.map(function(row){var x=metals[row[0]]||{},ok=x.available&&number(x.price)>0;return '<div class="case-card"><b>'+row[1]+'</b><br>'+(ok?cash(x.price)+' / '+esc(x.unit||'unit'):'Market price unavailable')+'<br><span class="case-note">'+(ok?'Price date: '+esc(x.source_price_date||'unverified')+(x.stale?' • stale':''):'')+' • Recoverable quantity unmeasured</span></div>'}).join('')+'</div><p class="case-note">Scrap Radar market references are metal prices, not the amount in this board or a refiner payout. A yield or assay is required for metal-specific recovery dollars.</p>'}
@@ -200,7 +217,7 @@ function render(p){var box=ensure();if(!box)return;closePhotoDialog();active=p;v
 var image=views.length?views.map(photoCard).join(''):'<div class="case-card">No safe numbered blueprint available for these photos.</div>';
 box.hidden=false;box.innerHTML='<div class="case-head"><div><div class="case-kicker">SCRAP RADAR FAMILY • BOARD SENSE CASE</div><h2>'+esc(title)+'</h2><span>Grade '+esc(d.grade||'unresolved')+' • Identity '+esc(d.confidence==null?'unavailable':d.confidence+'%')+' • Observed-feature score '+esc(d.score==null?'unavailable':d.score)+'</span></div><button type="button" id="case-print">Print / Save PDF</button></div>'+
 '<div class="case-grid"><div class="case-card"><b>Board identity</b><br>'+esc(title)+'<br>Same-board check: '+esc((d.same_board_verification||{}).status||'not supplied')+'<br>Condition: '+esc((d.condition_and_harvest||{}).condition||'not assessed')+'<br><b>Pay Dirt inspection eligible:</b> '+(d.pay_dirt_ready===true?'YES':d.pay_dirt_ready===false?'NO':'NOT PROVEN')+'</div><div class="case-card"><b>What the photo shows</b><br>'+items.length+' numbered detector regions across the shown views<br>'+esc(Array.from(new Set(d.recovery_signals||[])).slice(0,5).join(' • ')||'No recovery signals supplied')+'</div><div class="case-card"><b>Suggested buyer category</b><br>'+esc(boardId||(/motherboard|computer mainboard/i.test(title)?'Motherboard buyer quote needed':'Choose a category below'))+'<br>Confirm or correct it in the value worksheet.</div></div>'+
-'<h3>Numbered board map</h3><p class="case-note">Each photo is a view of the same board. Markers are local to their photo; repeated parts are not counted twice for value. Au? labels locate detector-supported contact candidates only; they do not establish gold plating, silver (Ag), or measured metal content. A withheld map may show an unmarked reference photo for inspection; it is not a verified blueprint.</p><div class="case-grid">'+image+'</div><div class="case-index">'+views.map(function(v){return v.items.map(function(x){return '<div class="case-index-item"><span class="case-number">'+esc(x.number)+'</span><b>'+esc(v.label)+': '+esc(x.label)+'</b><br><span class="case-note">'+(x.confidence!=null?'Detector '+esc(x.confidence)+'% • ':'')+esc(x.context_guard||x.geometry_guard||'Visible component candidate; composition not assayed.')+'</span></div>'}).join('')}).join('')+'</div>'+
+'<h3 class="case-map-title">Numbered board map</h3><p class="case-note">Each photo is a view of the same board. Markers are local to their photo; repeated parts are not counted twice for value. Au? labels locate detector-supported contact candidates only; they do not establish gold plating, silver (Ag), or measured metal content. A withheld map may show an unmarked reference photo for inspection; it is not a verified blueprint.</p><div class="case-grid case-map-grid">'+image+'</div><div class="case-index">'+views.map(function(v){return v.items.map(function(x){return '<div class="case-index-item"><span class="case-number">'+esc(x.number)+'</span><b>'+esc(v.label)+': '+esc(x.label)+'</b><br><span class="case-note">'+(x.confidence!=null?'Detector '+esc(x.confidence)+'% • ':'')+esc(x.context_guard||x.geometry_guard||'Visible component candidate; composition not assayed.')+'</span></div>'}).join('')}).join('')+'</div>'+
 '<h3>Whole-board value worksheet</h3><p class="case-note"><b>Estimated value — not an exact price.</b> Buyer payout depends on grade, weight, condition, location and the quote available at sale.</p><div class="case-grid"><div class="case-card"><label>Buyer board category<select id="case-category"><option value="">Choose buyer category</option>'+CATEGORIES.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===boardId?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</select></label><span class="case-note">Original make and model are optional. Choose the buyer category using the board and any known origin; buyer acceptance remains unconfirmed. SPIKE’s visual recovery grade is separate from this sale category.</span><label>Board weight (grams)<input id="case-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter scale weight"></label><span class="case-note">Weight may be added after the photo scan.</span></div><div class="case-card"><label><span id="case-price-label">Buyer price for '+esc(boardId||'selected board')+' ($/lb)</span><input id="case-price" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter a price" value="'+(price==null?'':price)+'"></label><span class="case-note" id="case-price-note">'+priceNote(boardId)+'</span></div><div class="case-card"><b>Estimated gross sale whole — not an exact price</b><br><span class="case-total" id="case-value"></span><br><span class="case-note" id="case-basis"></span></div></div>'+
 '<h3>Selective and deeper recovery</h3><div class="case-grid">'+(['SELL WHOLE','SELECTIVE HARVEST','DEEPER RECOVERY'].map(function(name){var x=pathRows.find(function(row){return row&&String(row.path||'').toUpperCase()===name});return '<div class="case-card"><b>'+name+' • ESTIMATED VALUE</b><br>'+(x&&x.status!=='needs_value'&&x.net_value!=null?'Entered-value comparison: '+cash(x.net_value):'No measured yield / buyer offer entered')+'<br><span class="case-note">'+(name==='SELL WHOLE'?'Board weight × board-grade buyer price.':name==='SELECTIVE HARVEST'?'Parts payout + remaining board payout − costs.':'Recovered payout + residual payout − costs; assay and refiner terms matter.')+'</span></div>'}).join(''))+'</div>'+
 '<h3>Scrap Radar metal market context</h3><div id="case-market">Loading market data…</div><p class="case-note">This is a working board report. Detector markers identify areas to inspect. Quotes and measured weights support dollar totals; the recovery score is not a dollar amount. Print while this case is open; uploaded photos are not saved in this browser report.</p>';
