@@ -32,6 +32,7 @@ vm.runInContext(src.replace(/\}\)\(\);\s*$/, 'globalThis.t={run,reset,replaceCas
 (async()=>{
  const t=context.t;
  t.setFiles(photos);await t.run();assert.equal(t.pending(),id);assert.equal(t.mode(),'clarification');assert.equal(used,0);
+ assert.equal(events.filter(e=>e.type==='boardSenseStagingDiagnostics').at(-1).detail.payload,pause);
  const prior=t.receipt();
  assert.equal(els.caseTray.innerHTML.match(/data-replace=/g).length,6);
  assert.equal(t.replaceCasePhoto(2,{name:'bad.heic',size:100}),false);
@@ -58,7 +59,9 @@ vm.runInContext(src.replace(/\}\)\(\);\s*$/, 'globalThis.t={run,reset,replaceCas
  const n=calls.length;assert.equal(t.replaceCasePhoto(2,replacement),false);await t.run();assert.equal(calls.length,n);assert.match(els.uploadStatus.textContent,/Start New Board/);
  t.reset();t.setFiles(photos);mode='duplicate';await t.run();assert.deepEqual(Array.from(t.flags()),[3,6]);
  assert.equal(t.replaceCasePhoto(0,replacement),false);assert.equal(t.replaceCasePhoto(2,replacement),true);await t.run();assert.deepEqual(Array.from(t.flags()),[6]);assert.equal(t.replaceCasePhoto(5,other),true);
+ const diagnosticCount=events.filter(e=>e.type==='boardSenseStagingDiagnostics').length;
  t.reset();t.setFiles(photos);mode='malformed';await t.run();assert.ok(t.receipt());assert.equal(els.caseRecoverReportBtn.hidden,false);assert.equal(t.replaceCasePhoto(2,replacement),false);
  t.reset();t.setFiles(photos);mode='legacy';await t.run();assert.ok(t.receipt());assert.equal(els.caseRecoverReportBtn.hidden,false);assert.equal(t.replaceCasePhoto(2,replacement),false);
+ assert.equal(events.filter(e=>e.type==='boardSenseStagingDiagnostics').length,diagnosticCount);
  console.log('PASS: uncharged correction retains five files, invalidates old binding, requires explicit fresh analysis, locks interrupted case and recovers exact report; multiple boards require reset; invalid and legacy offers fail closed');
 })().catch(e=>{console.error(e);process.exitCode=1});

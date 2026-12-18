@@ -13,6 +13,7 @@ var protectedUncertain=false;
 var recoveryInFlight=false;
 var RECOVERY_STAGING_API='https://boardsensestaging-staging.up.railway.app';
 function protectedRecoveryEnabled(){return window.__boardSenseProtectedRecoveryStaging===true&&API===RECOVERY_STAGING_API}
+function stagingDiagnostics(p){if(protectedRecoveryEnabled()){try{window.dispatchEvent(new CustomEvent('boardSenseStagingDiagnostics',{detail:{payload:p}}))}catch(_){}}}
 function newProtectedReceipt(count){
   if(!window.crypto||typeof window.crypto.getRandomValues!=='function')throw Error('Secure report recovery is unavailable in this browser. No analysis submitted.');
   var bytes=window.crypto.getRandomValues(new Uint8Array(32));
@@ -701,6 +702,7 @@ async function run(){
       if(E('predictionBox'))E('predictionBox').innerHTML=identityHTML(p.combined);
       if(E('componentBreakdownBox'))E('componentBreakdownBox').textContent='Withheld pending verified board identity.';
       E('uploadStatus').textContent=pendingCaseId?'Case paused. No allowance deducted. Confirm only if every photo shows the same physical board, then analyze again.'+(correctionReview==='clarification'?' Or replace unclear photos; changed photos require a new verification request.':''):correctionReview==='multiple'?'Case stopped. No allowance deducted. Multiple boards detected: choose Start New Board and select photos of only one board.':'Case stopped. No allowance deducted. Start a new case or correct the photos.';
+      stagingDiagnostics(p);
       return;
     }
     renderCompletedCase(p,itemKind,submittedFiles.length);
@@ -748,6 +750,7 @@ function renderCompletedCase(p,itemKind,submittedCount){
       var mr=d.multi_board_material_report||{};
       E('uploadStatus').textContent=identityBlocked?(identityBlockKind(idg)==='multiple'?(mr.status==='SEPARATE_REPORTS_READY'?'Case split: '+safe(mr.board_count)+' separate board reports ready. No identities or values were combined.':'Case stopped: evidence of separate boards in a frame or across views. Review the flagged photos.'):'Case paused: same-board identity is uncertain. Confirm it above if every photo is the same physical board, then analyze again.'):(idg.status==='OPERATOR_CONFIRMED_SAME_BOARD'?'User-confirmed same board. Analysis complete with limited identity confidence.':'Board identity checked. Three-answer board case complete.');
     }
+    if(!blocked)stagingDiagnostics(p);
 }
 function clearMissionState(){
   reportHeading(false);

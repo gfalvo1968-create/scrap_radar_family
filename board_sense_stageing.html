@@ -7,47 +7,18 @@
   function diagnosticGate(data){var x=(data&&data.combined)||data||{};return x.same_board_verification||(x.case_analysis&&x.case_analysis.identity_gate)||x.identity||null}
   function esc(v){return String(v==null?'':v).replace(/[&<>]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]})}
   function isIndependentWholeRequest(r){return !!r&&(r.request_type==='independent_whole_board_identity_photo'||r.detector_reason==='insufficient_independent_whole_board_evidence')}
+  function clearDiagnostics(d){var old=d.getElementById('stagingFrameDiagnostics');if(old)old.remove()}
+  function numericMetrics(m){var out={};['pcb_region_area_ratio','solidity','rectangularity','deep_concavity_count','deepest_concavity_ratio','base_independent_pcb_regions','base_two_region_trigger','multiscale_split_trigger','multiscale_split_kernel','compound_profile_a','compound_profile_b','compound_profile_c','exterior_background_gap','bottleneck_split_trigger','secondary_plane_trigger'].forEach(function(k){var v=(m||{})[k];if(typeof v==='boolean'||Number.isFinite(v))out[k]=v});return out}
   function showDiagnostics(d,data){
-    var old=d.getElementById('stagingFrameDiagnostics');if(old)old.remove();
+    clearDiagnostics(d);
     var gate=diagnosticGate(data);if(!gate)return;
-    var combinedCase=(data&&data.combined)||{};
-    // Operator testimony is accepted, but does not establish independent
-    // physical matching. Explain the hold rather than requesting it again.
-    if(gate.status==='OPERATOR_CONFIRMED_SAME_BOARD' &&
-       combinedCase.status==='case_identity_failed' &&
-       combinedCase.requires_manual_board_verification===true &&
-       !gate.block_reconciliation){
-      setTimeout(function(){
-        var u=d.getElementById('uploadStatus');
-        if(u && u.textContent.indexOf('Case paused: same-board identity is uncertain')===0){
-          u.textContent='Your confirmation was accepted. Independent physical matching remains unverified. Combined grading is withheld. Use single-photo inspection or add a new independent full-board view; repeating confirmation will not resolve this.';
-        }
-      },250);
-    }
-
-    if(gate.status==='IDENTITY_CLARIFICATION_NEEDED'){
-      var request=(gate.requested_photos&&gate.requested_photos[0])||{};
-      var instruction=request.instruction||gate.identity_next_step||'Add the targeted identity photo SPIKE requested.';
-      var independentWhole=isIndependentWholeRequest(request);
-      setTimeout(function(){
-        var u=d.getElementById('uploadStatus');if(u)u.textContent='Identity clarification needed. '+instruction;
-        var p=d.getElementById('predictionBox');
-        if(p){
-          if(independentWhole){
-            p.innerHTML='<div class="decision-box"><h3>📸 SPIKE NEEDS A GENUINELY NEW VIEW</h3><b>No same-board approval yet.</b><br>The current uploads do not provide two independent usable whole-board identity views. Crops, digital zooms, and near-duplicate views may help inspection, but they do not count as separate physical witnesses.<br><br><b>Next photo:</b> '+esc(instruction)+'<br><br><span class="muted">Board grading stays paused until identity is settled.</span></div>';
-          }else{
-            p.innerHTML='<div class="decision-box"><h3>📸 SPIKE NEEDS ONE BETTER VIEW</h3><b>No multiple-board claim yet.</b><br>SPIKE found a narrow-neck shape ambiguity, but not enough independent evidence to call this two boards.<br><br><b>Next photo:</b> '+esc(instruction)+'<br><br><span class="muted">Board grading stays paused until identity is settled.</span></div>';
-          }
-        }
-      },250);
-    }
-    var blocks=gate.frame_blocks||[];
+    var blocks=Array.isArray(gate.frame_blocks)?gate.frame_blocks.slice(0,6):[];
     var panel=d.createElement('div');panel.id='stagingFrameDiagnostics';
     panel.style.cssText='position:fixed;left:10px;right:10px;bottom:62px;z-index:99998;max-height:42vh;overflow:auto;background:#080808;color:#e8e8e8;border:1px solid #ffd700;border-radius:12px;padding:10px 12px;font:12px/1.4 monospace;box-shadow:0 0 18px rgba(255,215,0,.25)';
     var html='<div style="display:flex;justify-content:space-between;gap:10px"><b style="color:#ffd700">🔬 STAGING FRAME DIAGNOSTICS</b><button id="stagingDiagClose" type="button">×</button></div>';
     html+='<div>Status: '+esc(gate.status||'checked')+' • blocked: '+String(!!gate.block_reconciliation)+'</div>';
     if(gate.status==='IDENTITY_CLARIFICATION_NEEDED'){
-      var requests=gate.requested_photos||[];
+      var requests=Array.isArray(gate.requested_photos)?gate.requested_photos.slice(0,6):[];
       var independentLabel=requests.some(isIndependentWholeRequest);
       html+='<div style="margin-top:6px;color:#ffd700"><b>'+(independentLabel?'INDEPENDENT VIEW REQUEST':'CLARIFICATION REQUEST')+'</b></div>';
       requests.forEach(function(r){var prefix=r.flagged_view!=null?'Photo '+esc(r.flagged_view)+': ':'';html+='<div>'+prefix+esc(r.instruction||'Add the requested identity photo.')+'</div>'});
@@ -58,7 +29,7 @@
       html+='<hr><b>Photo '+esc(b.view!=null?b.view:n+1)+'</b> • '+esc(fg.status||'flagged')+' • detector '+esc(fg.version||fg.detector_version||'n/a');
       html+='<br><b>TRIGGERS</b> two-region='+String(!!m.base_two_region_trigger)+' | bottleneck='+String(!!m.bottleneck_split_trigger)+' | multiscale='+String(!!m.multiscale_split_trigger)+' | secondary-plane='+String(!!m.secondary_plane_trigger);
       if(m.multiscale_split_kernel!=null)html+=' (kernel '+esc(m.multiscale_split_kernel)+')';
-      html+='<br><b>MEASUREMENTS</b><pre style="white-space:pre-wrap;margin:4px 0">'+esc(JSON.stringify(m,null,2))+'</pre>';
+      html+='<br><b>MEASUREMENTS</b><pre style="white-space:pre-wrap;margin:4px 0">'+esc(JSON.stringify(numericMetrics(m),null,2))+'</pre>';
       if(ev.length)html+='<b>EVIDENCE</b><br>'+ev.map(function(x){return '• '+esc(x)}).join('<br>');
     });
     var combined=(data&&data.combined)||{},tool=combined.spike_tool_use||null,views=(data&&data.views)||[];
@@ -73,7 +44,7 @@
         function metrics(m,label){
           if(!m)return;
           html+='<br>'+esc(label)+': '+esc(m.status||'unknown');
-          ['mutual_matches','geometric_inliers','inlier_fraction','inlier_spread'].forEach(function(k){if(m[k]!=null)html+=' | '+esc(k)+'='+esc(JSON.stringify(m[k]));});
+          ['mutual_matches','geometric_inliers','inlier_fraction','inlier_spread'].forEach(function(k){if(Number.isFinite(m[k]))html+=' | '+esc(k)+'='+esc(m[k]);});
         }
         metrics(p,'ORB');metrics(p.sift_registration,'SIFT');
       });
@@ -90,6 +61,12 @@
   }
   function installTesterAccess(d){
     var w=d.defaultView;if(!w)return;w.API=STAGING_API;w.__boardSenseProtectedRecoveryStaging=true;
+    if(!w.__boardSenseDiagnosticsInstalled){
+      w.addEventListener('boardSenseCaseReportReset',function(){clearDiagnostics(d)});
+      w.addEventListener('boardSenseNewObject',function(){clearDiagnostics(d)});
+      w.addEventListener('boardSenseStagingDiagnostics',function(e){try{showDiagnostics(d,e.detail.payload)}catch(_){clearDiagnostics(d)}});
+      w.__boardSenseDiagnosticsInstalled=true;
+    }
     if(!w.__boardSenseTesterFetchPatched){
       var originalFetch=w.fetch.bind(w);
       w.fetch=function(input,init){
@@ -108,10 +85,7 @@
         }
         opts.headers=headers;opts.redirect='error';
         var request=typeof input==='string'?url:new w.Request(url,input);
-        return originalFetch(request,opts).then(function(res){
-          if(parsed.pathname==='/analyze-case')res.clone().json().then(function(data){showDiagnostics(d,data)}).catch(function(){});
-          return res;
-        });
+        return originalFetch(request,opts);
       };
       w.__boardSenseTesterFetchPatched=true;
     }
@@ -227,7 +201,7 @@
       finally{button.disabled=false;input.disabled=false}
     });
   }
-  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=30',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=17')})})}
+  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=31',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=17')})})}
   function loadSpikeDual(d){add(d,'spikeDualLoader','board_spike_dual.js?v=2')}
   function loadTargetArea(d){add(d,'targetAreaDisplayLoader','board_target_area_patch.js?v=2',function(){loadSpikeDual(d)})}
   frame.addEventListener('load',function(){try{var d=this.contentDocument;if(!d)return;installTesterAccess(d);add(d,'inspectionTargetLoader','board_inspection_target.js?v=4',function(){loadTargetArea(d)});if(d.getElementById('spikeScrapBridgeLoader')){loadTray(d);return}var b=d.createElement('script');b.id='spikeScrapBridgeLoader';b.src='board_scrap_bridge.js?v=3';b.async=false;b.onload=function(){loadTray(d)};b.onerror=function(){loadTray(d)};d.body.appendChild(b)}catch(e){console.error('Board Sense staging injection failed',e)}});

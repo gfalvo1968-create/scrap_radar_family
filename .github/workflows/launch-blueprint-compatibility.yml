@@ -16,6 +16,7 @@ jobs:
       - run: node tests/launch_blueprint_compatibility.cjs
       - run: node tests/launch_duplicate_replacement.cjs
       - run: node tests/launch_photo_correction.cjs
+      - run: node tests/launch_staging_diagnostics.cjs
       - run: node tests/launch_case_report_views.cjs
       - run: node tests/launch_pay_dirt_report.cjs
       - run: node tests/launch_case_report_browser.cjs
