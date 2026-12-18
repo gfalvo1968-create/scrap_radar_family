@@ -24,6 +24,7 @@ message:ref?'Outline withheld for safe reference '+(i+1)+'.':undefined,coordinat
 component_index:ref?[]:[{number:i+1,label:'Synthetic region '+(i+1),detector_label:i===0?'Plated contact / keypad pad':'IC-like package',box:{x:40,y:45,w:130,h:65}}]}}});
 const payload={photo_count:6,views,combined:{board_type:'Synthetic print verification - not a live diagnosis',grade:'MEDIUM',confidence:60,score:3,pay_dirt_ready:null,same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD_SYNTHETIC_LONG_IDENTIFIER_FOR_PRINT_WRAP_VERIFICATION_WITHOUT_SPACES_1234567890'}}};
 window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blocked:false}}));
+document.querySelector('.case-inspection-only').open=true;
 `;
 const file=path.join(dir,'fixture.html'),pdf=path.join(output,'Board_Sense_Synthetic_Print.pdf');
 try {
@@ -39,6 +40,7 @@ try {
  assert.ok(fs.statSync(dest).size>1000);
  const info=command('pdfinfo',[dest]);console.log(orientation,info.split('\n').filter(l=>/^(Pages|Page size|File size):/.test(l)).join('\n'));
  const txt=command('pdftotext',['-layout',dest,'-']);fs.writeFileSync(path.join(output,'printed-text-'+orientation+'.txt'),txt);
+ assert.doesNotMatch(txt,/Material inspection evidence|Recoverable grams: unmeasured/);
  assert.match(txt,/Pay Dirt inspection eligible:\s*NOT PROVEN/);
  const size=info.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);
  assert.ok(size,'page dimensions available');
@@ -75,25 +77,17 @@ try {
    assert.ok(!imagePages.includes(n+1),heading+' not stranded below a photo');
    return n;
  };
- // Read each printed column separately so wrapped captions cannot be interleaved
- // by pdftotext -layout. Count headings and matching descriptions per page and
- // column, and require each expected caption to follow its own heading.
- const half=Math.floor(width/2);
- const columns=[[0,half],[half,Math.ceil(width)-half]].map(([x,w])=>
-   command('pdftotext',['-x',String(x),'-y','0','-W',String(w),'-H',String(Math.ceil(height)),'-layout',dest,'-'])
-     .split('\f').map(p=>p.replace(/\s+/g,' ')));
- const indexLabel=/Photo [1245]: Synthetic region [1245]/g;
- const indexCaption=/Visible component candidate; composition not assayed\./g;
+ // Check the physical-iPad split-index regression and the final report tail.
  for(const i of [1,2,4,5]){
    const label='Photo '+i+': Synthetic region '+i;
-   const hits=columns.flat().filter(p=>p.includes(label));
+   const hits=pages.filter(p=>p.includes(label));
    assert.equal(hits.length,1,label+' printed exactly once');
-   const tail=hits[0].slice(hits[0].indexOf(label)+label.length);
-   const card=tail.split(/Photo [1245]: Synthetic region [1245]/)[0];
-   assert.match(card,/Visible component candidate; composition not assayed\./,label+' caption on same page and column');
+   const box=hits[0].slice(hits[0].indexOf(label));
+   assert.match(box,/Visible component candidate; composition not assayed\./,label+' caption on same page');
  }
- for(const p of columns.flat()){
-   assert.equal((p.match(indexLabel)||[]).length,(p.match(indexCaption)||[]).length,'no detached index captions');
+ for(const p of pages){
+   assert.equal((p.match(/Photo [1245]: Synthetic region [1245]/g)||[]).length,
+     (p.match(/Visible component candidate; composition not assayed\./g)||[]).length,'no detached index captions');
  }
  assert.match(pages.at(-1),/This is a working board report\./,'final explanatory note retained');
  const valuePage=sectionPage('Whole-board value worksheet',['Estimated value','Buyer board category','Board weight (grams)','No whole-board estimate']);

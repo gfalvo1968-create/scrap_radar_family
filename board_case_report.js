@@ -72,6 +72,37 @@ function syncAuOverlay(image,overlay,v){
   // Do not place a marker on an image different from the expected preview dimensions.
   overlay.hidden=!(c&&auCandidates(v).length&&image.complete&&image.naturalWidth===c.preview_width&&image.naturalHeight===c.preview_height);
 }
+// Read-only detector evidence. Never infer composition from a free-text label,
+ // finish, color, grade, market price, or a withheld/untrusted photo.
+function materialEvidence(p){
+  var rows=[['Gold',['Plated contact / keypad pad','Gold finger / edge contact']],['Silver',[]],['Copper',['Copper-wound magnetic candidate']],['Platinum',[]],['Palladium',[]],['Tantalum',[]],['Iridium',[]]];
+  var views=Array.isArray(p.views)?p.views:[];
+  return rows.map(function(row){
+    var hits=[];
+    views.slice(0,6).forEach(function(v,i){
+      var b=v&&v.board_blueprint,c=b&&b.coordinate_space,g=v&&v.object_gate;
+      if(!v||v.view_number!==i+1||!g||g.mode!=='board'||!b||b.available!==true||
+        !b.frame_identity_gate||b.frame_identity_gate.block_analysis!==false||
+        !c||c.kind!=='source_image_pixels'||![c.width,c.height,c.preview_width,c.preview_height].every(function(n){return Number.isSafeInteger(n)&&n>0&&n<=32768})||
+        c.preview_width>1200||c.preview_height>1200||Math.abs(c.preview_width/c.width-c.preview_height/c.height)>Math.max(1/c.width,1/c.height)||
+        typeof b.image_url!=='string'||b.image_url.length>6000000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image_url)||
+        !Array.isArray(b.component_index)||b.component_index.length>250)return;
+      b.component_index.forEach(function(r){
+        var k=r&&r.box;
+        if(!r||row[1].indexOf(r.detector_label)<0||!Number.isSafeInteger(r.number)||r.number<=0||
+          b.component_index.filter(function(x){return x&&x.number===r.number}).length!==1||
+          !k||![k.x,k.y,k.w,k.h].every(Number.isSafeInteger)||k.x<0||k.y<0||k.w<=0||k.h<=0||k.x+k.w>c.width||k.y+k.h>c.height)return;
+        hits.push({photo:i+1,marker:r.number,label:r.detector_label});
+      });
+    });
+    return {metal:row[0],hits:hits};
+  });
+}
+function materialEvidenceHTML(p){
+  return '<details class="case-inspection-only"><summary>Material inspection evidence</summary><p class="case-note">Read-only detector metadata from eligible photo maps; not verified composition. Observations across photos may describe the same part.</p><div class="case-grid">'+materialEvidence(p).map(function(m){
+    return '<div class="case-card"><b>'+esc(m.metal)+'</b><br>'+(m.hits.length?m.hits.map(function(h){return 'Photo '+h.photo+' / marker '+h.marker+' • '+esc(h.label)+' (candidate only)'}).join('<br>'):'No supported material candidate supplied; presence unknown.')+'<br><span class="case-note">Recoverable grams: unmeasured. Composition not verified.</span></div>';
+  }).join('')+'</div></details>';
+}
 function photoCard(v,i){
   var unavailable='<p class="case-note case-map-unavailable"'+(v.url?' hidden':'')+'>'+esc(v.url?'Preview image could not be loaded.':v.blueprint.message||'No safe detector-supported blueprint for this photo.')+'</p>';
   return '<div class="case-card case-map-card"><b>'+esc(v.label)+(v.reference?' • Blueprint unavailable — unmarked reference':v.url?' • '+v.items.length+' numbered regions':' • Blueprint unavailable')+'</b><br>'+
@@ -117,9 +148,11 @@ function style(){if(E('boardCaseReportStyle'))return;var s=document.createElemen
 /* Screen-only: keep long unbroken status identifiers inside their report cards.
    Leave the independently verified print pagination and image dimensions alone. */
 @media screen{
+#boardCaseReport .case-inspection-only{margin:16px 0;color:#f2f5e9}#boardCaseReport .case-inspection-only summary{cursor:pointer;color:#d6ff00;font-weight:bold}
 #boardCaseReport .case-card,#boardCaseReport .case-index-item{min-width:0;max-width:100%;overflow-wrap:anywhere;word-wrap:break-word}
 }
 @media print{
+#boardCaseReport .case-inspection-only{display:none!important}
 @page{margin:.4in}
 html,body{background:#fff!important;color:#111!important;margin:0!important}
 body *{visibility:hidden!important}#boardCaseReport,#boardCaseReport *{visibility:visible!important}
@@ -170,6 +203,7 @@ var image=views.length?views.map(photoCard).join(''):'<div class="case-card">No 
 box.hidden=false;box.innerHTML='<div class="case-head"><div><div class="case-kicker">SCRAP RADAR FAMILY • BOARD SENSE CASE</div><h2>'+esc(title)+'</h2><span>Grade '+esc(d.grade||'unresolved')+' • Identity '+esc(d.confidence==null?'unavailable':d.confidence+'%')+' • Observed-feature score '+esc(d.score==null?'unavailable':d.score)+'</span></div><button type="button" id="case-print">Print / Save PDF</button></div>'+
 '<div class="case-grid"><div class="case-card"><b>Board identity</b><br>'+esc(title)+'<br>Same-board check: '+esc((d.same_board_verification||{}).status||'not supplied')+'<br>Condition: '+esc((d.condition_and_harvest||{}).condition||'not assessed')+'<br><b>Pay Dirt inspection eligible:</b> '+(d.pay_dirt_ready===true?'YES':d.pay_dirt_ready===false?'NO':'NOT PROVEN')+'</div><div class="case-card"><b>What the photo shows</b><br>'+items.length+' numbered detector regions across the shown views<br>'+esc(Array.from(new Set(d.recovery_signals||[])).slice(0,5).join(' • ')||'No recovery signals supplied')+'</div><div class="case-card"><b>Suggested buyer category</b><br>'+esc(boardId||(/motherboard|computer mainboard/i.test(title)?'Motherboard buyer quote needed':'Choose a category below'))+'<br>Confirm or correct it in the value worksheet.</div></div>'+
 '<h3 class="case-map-title">Numbered board map</h3><p class="case-note">Each photo is a view of the same board. Markers are local to their photo; repeated parts are not counted twice for value. Au? labels locate detector-supported contact candidates only; they do not establish gold plating, silver (Ag), or measured metal content. A withheld map may show an unmarked reference photo for inspection; it is not a verified blueprint.</p><div class="case-grid case-map-grid">'+image+'</div><div class="case-index">'+views.map(function(v){return v.items.map(function(x){return '<div class="case-index-item"><span class="case-number">'+esc(x.number)+'</span><b>'+esc(v.label)+': '+esc(x.label)+'</b><br><span class="case-note">'+(x.confidence!=null?'Detector '+esc(x.confidence)+'% • ':'')+esc(x.context_guard||x.geometry_guard||'Visible component candidate; composition not assayed.')+'</span></div>'}).join('')}).join('')+'</div>'+
+materialEvidenceHTML(p)+
 '<h3 class="case-value-title">Whole-board value worksheet</h3><p class="case-note"><b>Estimated value — not an exact price.</b> Buyer payout depends on grade, weight, condition, location and the quote available at sale.</p><div class="case-grid"><div class="case-card"><label>Buyer board category<select id="case-category"><option value="">Choose buyer category</option>'+CATEGORIES.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===boardId?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</select></label><span class="case-note">Original make and model are optional. Choose the buyer category using the board and any known origin; buyer acceptance remains unconfirmed. SPIKE’s visual recovery grade is separate from this sale category.</span><label>Board weight (grams)<input id="case-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter scale weight"></label><span class="case-note">Weight may be added after the photo scan.</span></div><div class="case-card"><label><span id="case-price-label">Buyer price for '+esc(boardId||'selected board')+' ($/lb)</span><input id="case-price" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter a price" value="'+(price==null?'':price)+'"></label><span class="case-note" id="case-price-note">'+priceNote(boardId)+'</span></div><div class="case-card"><b>Estimated gross sale whole — not an exact price</b><br><span class="case-total" id="case-value"></span><br><span class="case-note" id="case-basis"></span></div></div>'+
 '<h3 class="case-recovery-title">Selective and deeper recovery</h3><div class="case-grid case-recovery-grid">'+(['SELL WHOLE','SELECTIVE HARVEST','DEEPER RECOVERY'].map(function(name){var x=pathRows.find(function(row){return row&&String(row.path||'').toUpperCase()===name});return '<div class="case-card"><b>'+name+' • ESTIMATED VALUE</b><br>'+(x&&x.status!=='needs_value'&&x.net_value!=null?'Entered-value comparison: '+cash(x.net_value):'No measured yield / buyer offer entered')+'<br><span class="case-note">'+(name==='SELL WHOLE'?'Board weight × board-grade buyer price.':name==='SELECTIVE HARVEST'?'Parts payout + remaining board payout − costs.':'Recovered payout + residual payout − costs; assay and refiner terms matter.')+'</span></div>'}).join(''))+'</div>'+
 '<h3 class="case-market-title">Scrap Radar metal market context</h3><div id="case-market">Loading market data…</div><p class="case-note">This is a working board report. Detector markers identify areas to inspect. Quotes and measured weights support dollar totals; the recovery score is not a dollar amount. Print while this case is open; uploaded photos are not saved in this browser report.</p>';

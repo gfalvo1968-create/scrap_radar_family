@@ -21,6 +21,7 @@ jobs:
       - run: node tests/launch_interrupted_case.cjs
       - run: node tests/launch_protected_recovery.cjs
       - run: node tests/launch_protected_recovery_browser.cjs
+      - run: node tests/launch_material_evidence.cjs
       - run: node tests/launch_local_photo_inspection.cjs
       - run: node tests/launch_local_photo_inspection_browser.cjs
       - run: node tests/launch_ipad_offline_browser.cjs

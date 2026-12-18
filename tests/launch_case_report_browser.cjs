@@ -17,7 +17,7 @@ const tests=`
  const q=s=>Array.from(document.querySelectorAll(s));
  const fixture=i=>{const c=document.createElement('canvas');c.width=180;c.height=110;const ctx=c.getContext('2d');ctx.fillStyle='rgb('+(20+i*30)+',65,40)';ctx.fillRect(0,0,180,110);ctx.fillStyle='white';ctx.fillText('SYNTHETIC '+i,30,50);return c.toDataURL('image/jpeg')};
  const urls=Array.from({length:6},(_,i)=>fixture(i+1));
- const payload={photo_count:6,views:urls.map((url,i)=>({view_number:i+1,board_blueprint:{available:true,image_url:url,coordinate_space:{kind:'source_image_pixels',width:360,height:220,preview_width:180,preview_height:110},component_index:[{number:i+1,label:'Synthetic detector candidate',detector_label:i===0||i===5?'Plated contact / keypad pad':'Solder joint',box:{x:36,y:22,w:72,h:44}}]}})),combined:{board_type:'Synthetic UI fixture',grade:'MEDIUM',same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}}};
+ const payload={photo_count:6,views:urls.map((url,i)=>({view_number:i+1,object_gate:{mode:"board"},board_blueprint:{available:true,frame_identity_gate:{block_analysis:false},image_url:url,coordinate_space:{kind:'source_image_pixels',width:360,height:220,preview_width:180,preview_height:110},component_index:[{number:i+1,label:'Synthetic detector candidate',detector_label:i===0||i===5?'Plated contact / keypad pad':'Solder joint',box:{x:36,y:22,w:72,h:44}}]}})),combined:{board_type:'Synthetic UI fixture',grade:'MEDIUM',same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}}};
  const render=()=>window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blocked:false}}));
  render();
  await Promise.all(q('.case-photo').map(i=>i.decode()));
@@ -25,6 +25,13 @@ const tests=`
  check(q('.case-map-card').length===6,'six report slots');
  check(q('.case-photo').length===6,'six image elements');
  check(q('.case-index-item').length===6,'six marker entries');
+ const evidence=document.querySelector('.case-inspection-only');
+ check(evidence&&!evidence.open,'read-only inspection panel collapsed by default');
+ evidence.querySelector('summary').click();
+ check(evidence.open&&evidence.textContent.includes('Photo 1 / marker 1')&&evidence.textContent.includes('Photo 6 / marker 6'),'material inspection panel shows exact candidate references');
+ check(evidence.querySelectorAll('.case-card').length===7&&!evidence.textContent.includes('Photo 2 / marker 2'),'seven materials, no invented solder candidate');
+ evidence.querySelector('summary').click();
+
  await new Promise(resolve=>setTimeout(resolve,10));
  check(q('.case-map-card .case-au-box').length===2,'only two Au candidate markers');
  check(q('.case-map-card .case-metal-overlay:not([hidden])').length===2,'aligned preview markers visible');
