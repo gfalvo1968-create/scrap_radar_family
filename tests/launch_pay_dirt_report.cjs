@@ -8,7 +8,7 @@ vm.createContext(context);
 const dashboard=fs.readFileSync('board_sense.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 vm.runInContext(dashboard,context);
 const report=fs.readFileSync('board_case_report.js','utf8');
-vm.runInContext(report.replace(/\}\)\(\);\s*$/,'globalThis.audit={render};})();'),context);
+vm.runInContext(report.replace(/\}\)\(\);\s*$/,'globalThis.audit={render,refreshTotals,refreshCategory};})();'),context);
 const view=i=>({view_number:i,board_blueprint:{available:true,image_url:'data:image/jpeg;base64,YQ==',component_index:[]}});
 const cases=[
  ['true',true,'YES'],['false',false,'NO'],['missing',undefined,'NOT PROVEN'],
@@ -34,3 +34,31 @@ assert.equal(prints,cases.length);
 assert.equal(fetches,cases.length);
 assert.match(report,/@media print\{[\s\S]*?body \*\{visibility:hidden!important\}#boardCaseReport,#boardCaseReport \*\{visibility:visible!important\}/);
 console.log('PASS: 11 strict Pay Dirt inputs render identical dashboard and printable report labels; six images, grade, print callback, and no live API calls.');
+
+// Actual report renderer and shared refresh path, including missing and edited inputs.
+const combined={board_type:'Synthetic value regression',grade:'MEDIUM',recovery_economics:{paths:[{path:'SELL WHOLE',status:'available',net_value:3},{path:'SELECTIVE HARVEST',status:'available',net_value:4}]}};
+context.audit.render({photo_count:6,views:Array.from({length:6},(_,i)=>view(i+1)),combined});
+assert.match(E('boardCaseReport').innerHTML,/id="case-sell-whole-value"/);
+assert.match(E('boardCaseReport').innerHTML,/Separate entered-value comparison: \$3\.00/);
+assert.match(E('boardCaseReport').innerHTML,/SELECTIVE HARVEST • ESTIMATED VALUE<\/b><br>Entered-value comparison: \$4\.00/);
+function checkValue(w,p,expected,sell=expected){
+ E('case-weight').value=w;E('case-price').value=p;context.audit.refreshTotals();
+ assert.equal(E('case-value').textContent,expected);
+ assert.equal(E('case-sell-whole-value').textContent,sell);
+}
+checkValue('','','Enter a board-grade price');
+checkValue('','5','Enter board weight to calculate');
+checkValue('453.592','5','$5.00','Estimated gross sale: $5.00 (not guaranteed)');
+checkValue('453.592','10','$10.00','Estimated gross sale: $10.00 (not guaranteed)');
+checkValue('907.18474','10','$20.00','Estimated gross sale: $20.00 (not guaranteed)');
+checkValue('453.592','0','$0.00','Estimated gross sale: $0.00 (not guaranteed)');
+checkValue('0','5','Enter board weight to calculate');
+checkValue('-1','5','Enter board weight to calculate');
+checkValue('453.592','-5','Enter a board-grade price');
+checkValue('453.592','','Enter a board-grade price');
+checkValue('1e308','1e308','Estimate out of range');
+checkValue('453.592','5','$5.00','Estimated gross sale: $5.00 (not guaranteed)');
+E('case-category').value='board_high';context.audit.refreshCategory();
+assert.equal(E('case-sell-whole-value').textContent,'Enter a board-grade price');
+assert.equal(fetches,cases.length+1);
+console.log('PASS: Sell Whole mirrors the worksheet gross estimate, clears stale values, separates supplied net comparison, and leaves harvest economics unchanged.');

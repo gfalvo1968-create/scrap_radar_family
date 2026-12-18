@@ -3,7 +3,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),asse
 const {spawn,spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const fixture=fs.readFileSync('tests/fixtures/Board_Sense_Integrated_Offline_iPad_Test.html','utf8');
 assert.match(fixture,/connect-src 'none'/);
-assert.match(fixture,/Offline integrated iPad checkpoint v17/);
+assert.match(fixture,/Offline integrated iPad checkpoint v18/);
 assert.doesNotMatch(fixture,/boardsensestaging-staging\.up\.railway\.app/);
 const chrome=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(x=>spawnSync(x,['--version'],{encoding:'utf8'}).status===0);
 assert.ok(chrome,'Working Chromium required');
@@ -87,6 +87,20 @@ const test=`
  }
  E('fixture-grade').value='MANUAL REVIEW';E('fixture-grade').dispatchEvent(new Event('change'));
  check(E('boardCaseReport').textContent.includes('Grade MANUAL REVIEW'),'grade fixture changes');
+ const set=(id,value)=>{E(id).value=value;E(id).dispatchEvent(new Event('input'))};
+ const sell=()=>E('case-sell-whole-value').textContent;
+ check(sell()==='Enter a board-grade price','no price, no gross estimate');
+ set('case-price','5');check(sell()==='Enter board weight to calculate','no weight, no estimate');
+ set('case-weight','453.592');check(E('case-value').textContent==='$5.00'&&sell()==='Estimated gross sale: $5.00 (not guaranteed)','worksheet and sell whole agree');
+ set('case-price','10');check(E('case-value').textContent==='$10.00'&&sell().includes('$10.00'),'edited price updates both');
+ set('case-weight','907.18474');check(E('case-value').textContent==='$20.00'&&sell().includes('$20.00'),'edited weight updates both');
+ set('case-weight','0');check(sell()==='Enter board weight to calculate','zero weight clears estimate');
+ set('case-weight','453.592');set('case-price','0');check(sell().includes('$0.00'),'explicit zero price is valid');
+ E('case-category').value='board_high';E('case-category').dispatchEvent(new Event('change'));
+ check(sell()==='Enter a board-grade price','category change clears prior manual estimate');
+ set('case-price','5');set('case-weight','453.592');check(sell().includes('$5.00'),'re-entered price updates estimate');
+ set('case-price','');check(sell()==='Enter a board-grade price','cleared price clears estimate');
+ set('case-price','5');
  let print=0;window.print=()=>print++;E('case-print').click();check(print===1,'real print callback invoked');
  let blocked=false;try{await fetch('https://offline.invalid/analysis',{method:'POST'})}catch(_){blocked=true}check(blocked,'analysis network disabled');
  E('fixture-reset').click();check(E('fixture-progress').textContent.includes('Portrait 0/6 | Landscape 0/6'),'reset clears checklist');

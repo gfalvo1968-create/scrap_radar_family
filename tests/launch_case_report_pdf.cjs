@@ -107,6 +107,19 @@ try {
      assert.ok(+w[1]>=0&&+w[3]<=+p[1]+1&&+w[2]>=0&&+w[4]<=+p[2]+1,'printed text within page');
    }
  }
+ // Reproduce the real iPad issue with entered worksheet values; both printed sections must agree.
+ const populated=path.join(output,'Board_Sense_Populated_'+orientation+'.pdf');
+ const populatedHtml=fs.readFileSync(file,'utf8').replace('</body>',()=>'<script>document.getElementById("case-weight").value="453.592";document.getElementById("case-weight").dispatchEvent(new Event("input"));document.getElementById("case-price").value="5";document.getElementById("case-price").dispatchEvent(new Event("input"));</script></body>');
+ fs.writeFileSync(file,populatedHtml);
+ command(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--no-pdf-header-footer','--virtual-time-budget=10000','--print-to-pdf='+populated,pathToFileURL(file).href]);
+ const populatedPages=command('pdftotext',['-layout',populated,'-']).split('\f');
+ const worksheet=populatedPages.find(page=>page.includes('Whole-board value worksheet')).replace(/\s+/g,' ');
+ const recovery=populatedPages.find(page=>page.includes('Selective and deeper recovery')).replace(/\s+/g,' ');
+ assert.ok(worksheet.includes('$5.00')&&worksheet.includes('453.592'),'worksheet print retains entered weight and computed estimate');
+ assert.match(recovery,/SELL WHOLE • ESTIMATED VALUE Estimated gross sale: \$5\.00 \(not guaranteed\)/);
+ assert.match(recovery,/SELECTIVE HARVEST • ESTIMATED VALUE No measured yield \/ buyer offer entered/);
+ assert.match(recovery,/DEEPER RECOVERY • ESTIMATED VALUE No measured yield \/ buyer offer entered/);
+ console.log('PASS '+orientation+': populated worksheet and Sell Whole print the same $5.00 estimate.');
  console.log('PASS '+orientation+': six photo groups on pages '+imagePages.join(',')+'; long identifier intact; no dashboard or enlargement controls.');
  }
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
