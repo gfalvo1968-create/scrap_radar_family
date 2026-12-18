@@ -77,17 +77,22 @@ try {
    assert.ok(!imagePages.includes(n+1),heading+' not stranded below a photo');
    return n;
  };
- // Check the physical-iPad split-index regression and the final report tail.
+ // Check each index card in its own PDF column, not interleaved layout
+ // text from two neighboring cards. Wrapping inside a card is legitimate.
+ const indexHeading=/Photo [1245]: Synthetic region [1245]/g;
+ const indexCaption=/Visible component candidate; composition not assayed\./g;
+ const columns=pages.map((_,i)=>[0,1].map(col=>command('pdftotext',['-f',String(i+1),'-l',String(i+1),'-x',String(Math.floor(col*width/2)),'-y','0','-W',String(Math.ceil(width/2)),'-H',String(Math.ceil(height)),'-layout',dest,'-']).replace(/\s+/g,' ')));
  for(const i of [1,2,4,5]){
    const label='Photo '+i+': Synthetic region '+i;
-   const hits=pages.filter(p=>p.includes(label));
-   assert.equal(hits.length,1,label+' printed exactly once');
-   const box=hits[0].slice(hits[0].indexOf(label));
-   assert.match(box,/Visible component candidate; composition not assayed\./,label+' caption on same page');
+   const hits=columns.flat().filter(p=>p.includes(label));
+   assert.equal(hits.length,1,label+' printed exactly once in its column');
+   const rest=hits[0].slice(hits[0].indexOf(label)+label.length);
+   const next=rest.search(indexHeading);
+   const card=next===-1?rest:rest.slice(0,next);
+   assert.match(card,/Visible component candidate; composition not assayed\./,label+' caption on same page and column');
  }
- for(const p of pages){
-   assert.equal((p.match(/Photo [1245]: Synthetic region [1245]/g)||[]).length,
-     (p.match(/Visible component candidate; composition not assayed\./g)||[]).length,'no detached index captions');
+ for(const pair of columns)for(const column of pair){
+   assert.equal((column.match(indexHeading)||[]).length,(column.match(indexCaption)||[]).length,'no detached index captions in a page column');
  }
  assert.match(pages.at(-1),/This is a working board report\./,'final explanatory note retained');
  const valuePage=sectionPage('Whole-board value worksheet',['Estimated value','Buyer board category','Board weight (grams)','No whole-board estimate']);
