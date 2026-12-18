@@ -75,17 +75,25 @@ try {
    assert.ok(!imagePages.includes(n+1),heading+' not stranded below a photo');
    return n;
  };
- // Check the physical-iPad split-index regression and the final report tail.
+ // Read each printed column separately so wrapped captions cannot be interleaved
+ // by pdftotext -layout. Count headings and matching descriptions per page and
+ // column, and require each expected caption to follow its own heading.
+ const half=Math.floor(width/2);
+ const columns=[[0,half],[half,Math.ceil(width)-half]].map(([x,w])=>
+   command('pdftotext',['-x',String(x),'-y','0','-W',String(w),'-H',String(Math.ceil(height)),'-layout',dest,'-'])
+     .split('\f').map(p=>p.replace(/\s+/g,' ')));
+ const indexLabel=/Photo [1245]: Synthetic region [1245]/g;
+ const indexCaption=/Visible component candidate; composition not assayed\./g;
  for(const i of [1,2,4,5]){
    const label='Photo '+i+': Synthetic region '+i;
-   const hits=pages.filter(p=>p.includes(label));
+   const hits=columns.flat().filter(p=>p.includes(label));
    assert.equal(hits.length,1,label+' printed exactly once');
-   const box=hits[0].slice(hits[0].indexOf(label));
-   assert.match(box,/Visible component candidate; composition not assayed\./,label+' caption on same page');
+   const tail=hits[0].slice(hits[0].indexOf(label)+label.length);
+   const card=tail.split(/Photo [1245]: Synthetic region [1245]/)[0];
+   assert.match(card,/Visible component candidate; composition not assayed\./,label+' caption on same page and column');
  }
- for(const p of pages){
-   assert.equal((p.match(/Photo [1245]: Synthetic region [1245]/g)||[]).length,
-     (p.match(/Visible component candidate; composition not assayed\./g)||[]).length,'no detached index captions');
+ for(const p of columns.flat()){
+   assert.equal((p.match(indexLabel)||[]).length,(p.match(indexCaption)||[]).length,'no detached index captions');
  }
  assert.match(pages.at(-1),/This is a working board report\./,'final explanatory note retained');
  const valuePage=sectionPage('Whole-board value worksheet',['Estimated value','Buyer board category','Board weight (grams)','No whole-board estimate']);
