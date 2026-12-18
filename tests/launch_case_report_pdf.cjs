@@ -40,7 +40,12 @@ try {
  const info=command('pdfinfo',[dest]);console.log(orientation,info.split('\n').filter(l=>/^(Pages|Page size|File size):/.test(l)).join('\n'));
  const txt=command('pdftotext',['-layout',dest,'-']);fs.writeFileSync(path.join(output,'printed-text-'+orientation+'.txt'),txt);
  assert.match(txt,/Pay Dirt inspection eligible:\s*NOT PROVEN/);
- assert.ok(txt.replace(/\s/g,'').includes('OPERATOR_CONFIRMED_SAME_BOARD_SYNTHETIC_LONG_IDENTIFIER_FOR_PRINT_WRAP_VERIFICATION_WITHOUT_SPACES_1234567890'),'full long identifier printed');
+ const size=info.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);
+ assert.ok(size,'page dimensions available');
+ const width=Number(size[1]),height=Number(size[2]);
+ assert.equal(width>height,orientation==='landscape','requested paper orientation');
+ const identityColumn=command('pdftotext',['-f','1','-l','1','-x','0','-y','0','-W',String(Math.floor(width/2)),'-H',String(Math.ceil(height)),'-layout',dest,'-']);
+ assert.ok(identityColumn.replace(/\s/g,'').includes('OPERATOR_CONFIRMED_SAME_BOARD_SYNTHETIC_LONG_IDENTIFIER_FOR_PRINT_WRAP_VERIFICATION_WITHOUT_SPACES_1234567890'),'full long identifier printed');
  const pages=txt.split('\f').filter(x=>x.trim());
  const imageRows=command('pdfimages',['-list',dest]).split('\n').filter(line=>/^\s*\d+\s+\d+\s+image\s+640\s+420\b/.test(line));
  assert.equal(imageRows.length,6,'six complete JPEG objects in PDF');
