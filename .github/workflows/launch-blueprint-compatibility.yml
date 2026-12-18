@@ -28,6 +28,7 @@ jobs:
       - run: node tests/launch_local_photo_inspection.cjs
       - run: node tests/launch_local_photo_inspection_browser.cjs
       - run: node tests/launch_ipad_offline_browser.cjs
+      - run: node tests/launch_integrated_ipad_browser.cjs
       - name: Install PDF inspection tools
         run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - name: Print actual synthetic six-photo report
