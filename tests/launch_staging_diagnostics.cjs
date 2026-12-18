@@ -3,11 +3,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const html=fs.readFileSync('board_sense_stageing.html','utf8');
 const script=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const nodes=new Map(),listeners=new Map();
-function element(){return {style:{},innerHTML:'',textContent:'',remove(){nodes.delete(this.id)}}}
+function element(){return {style:{},innerHTML:'',textContent:'',setAttribute(){},appendChild(n){if(n.id)nodes.set(n.id,n)},remove(){nodes.delete(this.id)}}}
 const d={defaultView:null,getElementById:id=>nodes.get(id)||null,createElement:element,body:{appendChild(n){if(n.id)nodes.set(n.id,n)},prepend(){}}};
 nodes.set('uploadStatus',{textContent:'Case paused. No allowance deducted.'});
 nodes.set('predictionBox',{innerHTML:'Authoritative case display'});
-const w={URL,Headers,location:{href:'https://example.invalid/'},localStorage:{getItem(){return ''}},addEventListener(t,f){listeners.set(t,f)},fetch:async()=>({clone(){throw Error('Raw response must not be cloned')}})};
+const calls=[];let key='';
+const w={URL,Headers,location:{href:'https://example.invalid/'},localStorage:{getItem(){return key}},addEventListener(t,f){listeners.set(t,f)},fetch:async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>({status:'verified',verified_count:2,approved_count:1,recognition_enabled:true}),clone(){throw Error('Raw response must not be cloned')}}}};
 d.defaultView=w;
 const c={document:{getElementById:()=>({addEventListener(){}})},setTimeout(){throw Error('Diagnostics must not schedule DOM writes')},console};
 vm.createContext(c);
@@ -16,6 +17,17 @@ c.install(d);
 const emit=(t,payload)=>listeners.get(t)({detail:{payload}});
 const received={combined:{same_board_verification:{status:'IDENTITY_CLARIFICATION_NEEDED',block_reconciliation:true,requested_photos:[{instruction:'Retake <whole> board'}],frame_blocks:[{view:1,metrics:{solidity:0.9,receipt:'synthetic-secret'}}]}}};
 (async()=>{
+ assert.equal(calls.length,0);
+ await nodes.get('spikeLibraryVerifyBtn').onclick();assert.equal(calls.length,0);
+ key='synthetic-tester';await nodes.get('spikeLibraryVerifyBtn').onclick();assert.equal(calls.length,1);
+ assert.equal(calls[0].url,'https://boardsensestaging-staging.up.railway.app/internal/reference-library/verify');
+ assert.equal(calls[0].options.headers.get('x-board-sense-tester-key'),'synthetic-tester');
+ assert.equal(calls[0].options.redirect,'error');
+ assert.match(nodes.get('spikeLibraryVerifyResult').textContent,/Verified: 2/);
+ assert.doesNotMatch(nodes.get('spikeLibraryVerifyResult').textContent,/synthetic-tester/);
+ const form=new FormData();form.append('item_kind','auto');
+ await w.fetch('https://boardsensestaging-staging.up.railway.app/analyze-case',{method:'POST',body:form});
+ assert.equal(form.has('reference_inspection'),false);
  await w.fetch('https://boardsensestaging-staging.up.railway.app/analyze-case',{method:'POST'});
  assert.equal(nodes.has('stagingFrameDiagnostics'),false);
  emit('boardSenseStagingDiagnostics',received);
@@ -26,6 +38,11 @@ const received={combined:{same_board_verification:{status:'IDENTITY_CLARIFICATIO
  assert.doesNotMatch(panel.innerHTML,/receipt|synthetic-secret/);
  assert.equal(nodes.get('uploadStatus').textContent,'Case paused. No allowance deducted.');
  assert.equal(nodes.get('predictionBox').innerHTML,'Authoritative case display');
+ emit('boardSenseStagingDiagnostics',{...received,photo_overlap_diagnostics:{pairs:[{views:[1,2],spike_glass_registration:{status:'same_face_overlap_candidate',mutual_matches:34,inliers:20,inlier_fraction:.59,receipt:'synthetic-secret'}}]},reference_inspection:{views:[{view_number:1,perspective:{candidates:[{inliers:12,secret:'synthetic-secret'}]}}]}});
+ assert.match(nodes.get('stagingFrameDiagnostics').innerHTML,/HIGH-DETAIL MATCHING/);
+ assert.match(nodes.get('stagingFrameDiagnostics').innerHTML,/REFERENCE INSPECTION EVIDENCE/);
+ assert.match(nodes.get('stagingFrameDiagnostics').innerHTML,/12 matching points/);
+ assert.doesNotMatch(nodes.get('stagingFrameDiagnostics').innerHTML,/synthetic-secret/);
  emit('boardSenseCaseReportReset');assert.equal(nodes.has('stagingFrameDiagnostics'),false);
  emit('boardSenseStagingDiagnostics',received);emit('boardSenseNewObject');assert.equal(nodes.has('stagingFrameDiagnostics'),false);
  emit('boardSenseStagingDiagnostics',{combined:{same_board_verification:{status:'IDENTITY_CLARIFICATION_NEEDED',requested_photos:[null]}}});
