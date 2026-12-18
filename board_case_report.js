@@ -123,7 +123,7 @@ body:has(#boardCaseReport:not([hidden]))> :not(#dashboard):not(#boardCaseReport)
 #boardCaseReport{position:static;width:auto;margin:0;padding:0;color:#111;background:white;border:0;border-radius:0;box-shadow:none;overflow:visible}
 #boardCaseReport .case-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
 /* Print-only: WebKit may fragment grid items even with break-inside:avoid.
-   Keep photo cards in block flow, start each pair on a fresh sheet, and
+   Keep photo cards in block flow, use a paper-orientation-independent size, and
    bound the rendered image so its heading and note can travel with it. */
 #boardCaseReport,#boardCaseReport .case-head>div,#boardCaseReport .case-card,#boardCaseReport .case-index-item{min-width:0;max-width:100%;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;white-space:normal}
 #boardCaseReport .case-map-title,#boardCaseReport .case-value-title,#boardCaseReport .case-recovery-title,#boardCaseReport .case-market-title{break-before:page;page-break-before:always}
@@ -139,20 +139,20 @@ body:has(#boardCaseReport:not([hidden]))> :not(#dashboard):not(#boardCaseReport)
 #boardCaseReport .case-map-card .case-photo-button:not([hidden]),#boardCaseReport .case-map-card .case-map-wrap{break-inside:avoid;page-break-inside:avoid;max-width:100%}
 #boardCaseReport .case-map-card .case-metal-note{break-before:avoid-page;page-break-before:avoid;margin:5px 0 0}
 
-#boardCaseReport .case-index{grid-template-columns:repeat(2,minmax(0,1fr))}
+#boardCaseReport .case-index{display:block;margin:9px 0;font-size:0}
+#boardCaseReport .case-index-item{display:inline-block;vertical-align:top;width:calc(50% - 5px);margin:0 5px 5px 0;font-size:1rem;break-inside:avoid;page-break-inside:avoid;-webkit-column-break-inside:avoid}
+#boardCaseReport #case-market .case-grid{display:block}
+#boardCaseReport #case-market .case-card{display:inline-block;vertical-align:top;width:calc(50% - 5px);margin:0 5px 5px 0;break-inside:avoid;page-break-inside:avoid}
 #boardCaseReport .case-card,#boardCaseReport .case-index-item{background:white;color:#111;border-color:#777;break-inside:avoid;page-break-inside:avoid;padding:9px}
 #boardCaseReport .case-head{break-inside:avoid;page-break-inside:avoid}
 #boardCaseReport h2,#boardCaseReport h3,#boardCaseReport b,#boardCaseReport label,#boardCaseReport .case-kicker{color:#111!important}
 #boardCaseReport h3{break-after:avoid-page;page-break-after:avoid}
 #boardCaseReport h3+.case-note{break-before:avoid-page;page-break-before:avoid;break-inside:avoid}
 #boardCaseReport button{display:none}#boardCaseReport .case-photo-button:not([hidden]){display:block;border:0;padding:0;background:transparent}#boardCaseReport .case-enlarge,#case-photo-dialog{display:none!important}
-#boardCaseReport .case-photo{max-height:2.25in;max-width:100%;width:auto;height:auto;object-fit:contain}#boardCaseReport .case-map-wrap{outline-color:#777}
+#boardCaseReport .case-photo{max-height:1.65in;max-width:100%;width:auto;height:auto;object-fit:contain}#boardCaseReport .case-map-wrap{outline-color:#777}
 #boardCaseReport .case-note{color:#333}#boardCaseReport .case-total{color:#111!important}
 #boardCaseReport input,#boardCaseReport select{color:#111!important;background:#fff!important;border:1px solid #777}#boardCaseReport input::placeholder{color:#555!important;opacity:1}
 #boardCaseReport .case-number{background:#fff;color:#111;border:1px solid #777}
-}
-@media print and (orientation:landscape){
-#boardCaseReport .case-map-card:nth-child(n+2){break-before:page;page-break-before:always}
 }
 
 `;document.head.appendChild(s)}

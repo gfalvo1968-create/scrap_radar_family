@@ -75,6 +75,19 @@ try {
    assert.ok(!imagePages.includes(n+1),heading+' not stranded below a photo');
    return n;
  };
+ // Check the physical-iPad split-index regression and the final report tail.
+ for(const i of [1,2,4,5]){
+   const label='Photo '+i+': Synthetic region '+i;
+   const hits=pages.filter(p=>p.includes(label));
+   assert.equal(hits.length,1,label+' printed exactly once');
+   const box=hits[0].slice(hits[0].indexOf(label));
+   assert.match(box,/Visible component candidate; composition not assayed\./,label+' caption on same page');
+ }
+ for(const p of pages){
+   assert.equal((p.match(/Photo [1245]: Synthetic region [1245]/g)||[]).length,
+     (p.match(/Visible component candidate; composition not assayed\./g)||[]).length,'no detached index captions');
+ }
+ assert.match(pages.at(-1),/This is a working board report\./,'final explanatory note retained');
  const valuePage=sectionPage('Whole-board value worksheet',['Estimated value','Buyer board category','Board weight (grams)','No whole-board estimate']);
  const recoveryPage=sectionPage('Selective and deeper recovery',['SELL WHOLE','SELECTIVE HARVEST','DEEPER RECOVERY','assay and refiner terms matter.']);
  const marketPage=sectionPage('Scrap Radar metal market context',['Gold','Silver','Platinum','Palladium','Iridium','Recoverable quantity unmeasured']);
