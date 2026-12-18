@@ -1,7 +1,7 @@
 name: Launch blueprint compatibility
 on:
   push:
-    branches: [release/blueprint-compatibility-20261211, fix/pay-dirt-report-20261217]
+    branches: [release/blueprint-compatibility-20261211, fix/pay-dirt-report-20261217, fix/ipad-print-pagination-20261217]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
       - run: node tests/launch_interrupted_case.cjs
       - run: node tests/launch_protected_recovery.cjs
       - run: node tests/launch_protected_recovery_browser.cjs
+      - run: node tests/launch_ipad_offline_browser.cjs
       - name: Install PDF inspection tools
         run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - name: Print actual synthetic six-photo report
