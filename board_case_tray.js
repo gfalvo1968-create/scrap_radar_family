@@ -7,6 +7,25 @@ var duplicateViews=[];
 // A corrected file set is a NEW reservation, never redemption of a charged case.
 var correctionReview=null;
 var pendingCaseId=null;
+var testerPauseFiles=null;
+function sameTesterFiles(){
+  return protectedRecoveryEnabled() && testerPauseFiles &&
+    testerPauseFiles.length===caseFiles.length &&
+    testerPauseFiles.every(function(file,i){return file===caseFiles[i]});
+}
+// A bypassed tester has no reservation or recoverable report. Accept only
+// a stop, never a completed result, from this alternate response shape.
+function testerStop(p,gate,files){
+  var u=p.free_usage;
+  return protectedRecoveryEnabled() && p.status==='success' &&
+    u && u.allowed===true && u.reason==='authorized_tester_bypass' &&
+    u.limit===-1 && u.remaining===-1 && !('case_id' in p) &&
+    !('allowance_consumed' in p) && gate && gate.block_reconciliation===true &&
+    p.photo_count===files.length && Array.isArray(p.views) &&
+    p.views.length===files.length && p.views.every(function(v,i){
+      return v && v.view_number===i+1 && v.board===files[i].name;
+    });
+}
 var caseRecoveryEpoch=0;
 var protectedReceipt=null;
 var protectedUncertain=false;
@@ -22,7 +41,7 @@ function newProtectedReceipt(count){
 function recoveryButton(visible){var b=E('caseRecoverReportBtn');if(b){b.hidden=!visible;b.disabled=false;if(b.style)b.style.display=visible?'':'none'}}
 function hideCaseRecovery(){caseRecoveryEpoch++;recoveryButton(false);var b=E('caseCheckAllowanceBtn');if(b){b.hidden=true;b.disabled=false;if(b.style)b.style.display='none'}}
 function showCaseRecovery(){recoveryButton(!!(protectedReceipt&&protectedUncertain&&protectedRecoveryEnabled()));var b=E('caseCheckAllowanceBtn');if(b){b.hidden=false;b.disabled=false;if(b.style)b.style.display=''}}
-function clearPendingCase(keepReceipt){pendingCaseId=null;hideCaseRecovery();if(keepReceipt!==true){protectedReceipt=null;protectedUncertain=false}if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;}
+function clearPendingCase(keepReceipt){if(correctionReview==='retake')correctionReview='editing';testerPauseFiles=null;pendingCaseId=null;hideCaseRecovery();if(keepReceipt!==true){protectedReceipt=null;protectedUncertain=false}if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;}
 function recoveryMessage(){return 'Connection or response interrupted. No verified report received. The server may still be processing or may have completed the case. Your photos are retained. '+(protectedReceipt&&protectedUncertain?'Use Recover completed report without resubmitting photos, or check your allowance.':'Check your allowance before retrying.')}
 async function recoverCaseReport(){
   var button=E('caseRecoverReportBtn');
@@ -73,7 +92,7 @@ async function checkCaseAllowance(){
   finally{if(timer!==null)clearTimeout(timer);if(epoch===caseRecoveryEpoch)button.disabled=false}
 }
 function correctionEditLocked(){return caseRunPending||recoveryInFlight||protectedUncertain||correctionReview==='multiple'}
-function correctionAllowed(index){return !correctionEditLocked()&&(duplicateViews.indexOf(index+1)>=0||correctionReview==='clarification')}
+function correctionAllowed(index){return !correctionEditLocked()&&(duplicateViews.indexOf(index+1)>=0||correctionReview==='clarification'||correctionReview==='retake'||correctionReview==='editing')}
 function replaceCasePhoto(index,file){
   if(!Number.isInteger(index)||index<0||index>=caseFiles.length||!correctionAllowed(index))return false;
   var error=caseFileError(file);
@@ -699,18 +718,19 @@ function caseUploadError(status,payload){
 }
 async function run(){
   if(caseRunPending||recoveryInFlight)return;
+  if(correctionReview==='retake')return;
   if(correctionReview==='multiple'){E('uploadStatus').textContent='Multiple boards detected. Start New Board and select photos of only one physical board.';return}
   if(protectedUncertain&&protectedReceipt){E('uploadStatus').textContent='Recover the previous report before starting another analysis. To deliberately abandon this receipt, choose Start New Board.';return}
   if(duplicateViews.length){E('uploadStatus').textContent='Replace flagged photos before retrying.';return}
   if(caseFiles.length<2){E('uploadStatus').textContent='Add at least 2 photos of the same board before analysis.';return}
-  if(pendingCaseId&&(!E('sameBoardConfirmation')||!E('sameBoardConfirmation').checked)){E('uploadStatus').textContent='A prior confirmation case is linked to these photographs. Confirm only if they show the same physical board, or start a new case.';return}
-  if(protectedRecoveryEnabled()&&(!E('caseItemKind')||E('caseItemKind').value==='auto')&&!pendingCaseId&&E('sameBoardConfirmation')&&E('sameBoardConfirmation').checked){
+  if((pendingCaseId||sameTesterFiles())&&(!E('sameBoardConfirmation')||!E('sameBoardConfirmation').checked)){E('uploadStatus').textContent='A prior confirmation case is linked to these photographs. Confirm only if they show the same physical board, or start a new case.';return}
+  if(protectedRecoveryEnabled()&&(!E('caseItemKind')||E('caseItemKind').value==='auto')&&!pendingCaseId&&!sameTesterFiles()&&E('sameBoardConfirmation')&&E('sameBoardConfirmation').checked){
     E('uploadStatus').textContent='A new photo set must be verified first. Uncheck same-board confirmation and submit only when ready to use the normal allowance.';return;
   }
   correctionReview=null;
   hideCaseRecovery();closeCasePhotoViewer();clearCaseInspectionEvidence();
   try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
-  var submittedFiles=caseFiles.slice(),retryCaseId=pendingCaseId,outcomeUncertain=false;caseRunPending=true;
+  var submittedFiles=caseFiles.slice(),retryCaseId=pendingCaseId,outcomeUncertain=false,replyIssue='';caseRunPending=true;
   var btn=E('analyzeCaseBtn');btn.disabled=true;if(E('caseItemKind'))E('caseItemKind').disabled=true;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=true;E('uploadStatus').textContent='SPIKE is verifying board identity before reconciling '+caseFiles.length+' views...';
   try{
     var fd=new FormData();submittedFiles.forEach(function(f){fd.append('files',f)});
@@ -723,14 +743,19 @@ async function run(){
     if(minutes!=null&&minutes>=0)addField(fd,'full_minutes',minutes);
     var options={method:'POST',body:fd};
     if(itemKind==='auto'&&protectedRecoveryEnabled()){
-      if(!protectedReceipt)protectedReceipt=newProtectedReceipt(submittedFiles.length);
-      options.headers={'x-board-sense-recovery-receipt':protectedReceipt.value};
+      // Never redeem a tester confirmation against the public allowance.
+      // Without a receipt the protected endpoint rejects a lost tester key.
+      if(!sameTesterFiles()){
+        if(!protectedReceipt)protectedReceipt=newProtectedReceipt(submittedFiles.length);
+        options.headers={'x-board-sense-recovery-receipt':protectedReceipt.value};
+      }
       options.redirect='error';options.referrerPolicy='no-referrer';options.cache='no-store';
     }
     outcomeUncertain=true;
     var r=await fetch(API+'/analyze-case',options);
     var p;
     try{p=await r.json()}catch(_){p=null}
+    if(r.ok)replyIssue='The server responded, but the page could not verify the result.';
     if(protectedRecoveryEnabled()&&p&&Object.prototype.hasOwnProperty.call(p,'correction'))throw new Error('Legacy correction response is not supported by protected recovery.');
     if(r.status===422&&p&&p.status==='duplicate_photos'&&p.allowance_consumed===false){
       if(!Array.isArray(p.replace_views)||!p.replace_views.length||!p.replace_views.every(function(n){return Number.isInteger(n)&&n>=1&&n<=submittedFiles.length}))throw new Error('Invalid duplicate correction response. No report accepted.');
@@ -750,9 +775,46 @@ async function run(){
     if(!p||typeof p!=='object')throw new Error('The server returned an unreadable result. No board report was accepted.');
     if(p.status==='error'||p.status==='limit_reached'||p.status==='temporarily_unavailable')throw new Error(caseUploadError(r.status,p));
     if(p.mode==='multi_photo_identity_blocked'){
+      replyIssue='The server paused board identification, but the page could not verify the pause details.';
       clearPendingCase(true);clearMissionState();
       var gate=p.combined&&p.combined.same_board_verification;
+      if(itemKind==='auto' && !retryCaseId && testerStop(p,gate,submittedFiles)){
+        clearPendingCase();
+        if(['NON_BOARD_VIEW_REQUIRES_RETAKE','PCB_REVIEW_REQUIRES_RETAKE'].includes(gate.status)){
+          correctionReview='retake';
+          var numbers=p.views.filter(function(v){return ['component','unknown','pcb_review'].includes((v.object_gate||{}).mode)}).map(function(v){return v.view_number});
+          var note='Replace or remove unconfirmed photos'+(numbers.length?' '+numbers.join(', '):'')+'. Use clear full-board views. Confirmation cannot clear this stop.';
+          E('uploadStatus').textContent=note;
+          if(E('predictionBox'))E('predictionBox').textContent=note;
+          if(E('componentBreakdownBox'))E('componentBreakdownBox').textContent='No grade assigned.';
+          return;
+        }
+        var kind=identityBlockKind(gate);
+        if(kind==='clarification'){
+          testerPauseFiles=submittedFiles;
+          correctionReview='clarification';
+        }else{
+          correctionReview='multiple';
+        }
+        var message=kind==='clarification'
+          ? 'Tester case paused. If all photos show one physical board, check the confirmation box and tap Verify & Analyze Board Case. Otherwise replace the photos.'
+          : 'Tester case stopped. Board identity could not be verified. Choose Start New Board and use photos of one board.';
+        E('uploadStatus').textContent=message;
+        if(E('predictionBox'))E('predictionBox').textContent=message;
+        if(E('componentBreakdownBox'))E('componentBreakdownBox').textContent='Withheld pending verified board identity.';
+        return;
+      }
       if((protectedRecoveryEnabled()&&p.status!=='success')||p.photo_count!==submittedFiles.length||p.allowance_consumed!==false||!Array.isArray(p.views)||p.views.length!==0||!gate||gate.block_reconciliation!==true)throw new Error('Invalid paused case response. No report accepted.');
+      if(protectedRecoveryEnabled() && ['NON_BOARD_VIEW_REQUIRES_RETAKE','PCB_REVIEW_REQUIRES_RETAKE'].includes(gate.status)){
+        if(p.case_id!=null&&!validCaseId(p.case_id))throw new Error('Invalid pause identifier.');
+        clearPendingCase();
+        correctionReview='retake';
+        var retakeNote='Replace or remove unclear photos before retrying. Include the full component side in even light. Confirmation alone cannot resolve this. No allowance deducted.';
+        E('uploadStatus').textContent=retakeNote;
+        if(E('predictionBox'))E('predictionBox').textContent=retakeNote;
+        if(E('componentBreakdownBox'))E('componentBreakdownBox').textContent='No grade assigned.';
+        return;
+      }
       if(identityBlockKind(gate)==='clarification'&&validCaseId(p.case_id)){pendingCaseId=p.case_id;protectedUncertain=false;if(protectedRecoveryEnabled())correctionReview='clarification'}else{protectedReceipt=null;protectedUncertain=false;if(protectedRecoveryEnabled()&&String(gate.status||'').startsWith('MULTIPLE_BOARDS'))correctionReview='multiple'}
       if(E('predictionBox'))E('predictionBox').innerHTML=identityHTML(p.combined);
       if(E('componentBreakdownBox'))E('componentBreakdownBox').textContent='Withheld pending verified board identity.';
@@ -760,6 +822,7 @@ async function run(){
       stagingDiagnostics(p);
       return;
     }
+    replyIssue='The server responded, but the page could not verify or display the report.';
     renderCompletedCase(p,itemKind,submittedFiles.length);
     clearPendingCase();
   }catch(e){
@@ -770,7 +833,7 @@ async function run(){
     try{window.dispatchEvent(new CustomEvent('boardSenseCaseReportReset'))}catch(_){}
     if(E('predictionBox'))E('predictionBox').textContent=outcomeUncertain?'No verified combined report received. Use the recovery controls before retrying.':'No verified combined report: '+e.message;
     ['recoveryBox','reasoningBox','lessonBox','blueprintBox','labBox','economicsBox'].forEach(function(id){if(E(id))E(id).textContent='Withheld: this case did not produce a verified combined report.'});
-    E('uploadStatus').textContent=outcomeUncertain?recoveryMessage():'Case analysis failed: '+e.message;
+    E('uploadStatus').textContent=outcomeUncertain?(replyIssue?replyIssue+' No verified report received. Photos retained. Check allowance before retrying. Recovery can only retrieve a completed report.':recoveryMessage()):'Case analysis failed: '+e.message;
     if(outcomeUncertain)showCaseRecovery();
   }finally{caseRunPending=false;tray();btn.disabled=false;if(E('caseItemKind'))E('caseItemKind').disabled=false;if(E('sameBoardConfirmation'))E('sameBoardConfirmation').disabled=false}
 }

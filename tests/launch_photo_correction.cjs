@@ -19,6 +19,7 @@ const context={API:base,document:{readyState:'loading',addEventListener(){},getE
  calls.push({url,o});
  if(url.endsWith('/recover-case'))return response(200,completed);
  if(!url.endsWith('/analyze-case'))throw Error('Unexpected request');
+ if(mode==='retake')return response(200,{...pause,combined:{same_board_verification:{status:'PCB_REVIEW_REQUIRES_RETAKE',block_reconciliation:true}}});
  if(mode==='pause')return response(200,pause);
  if(mode==='multiple')return response(200,{...pause,case_id:null,combined:{same_board_verification:{status:'MULTIPLE_BOARDS_SUSPECTED',block_reconciliation:true}}});
  if(mode==='duplicate')return response(422,{status:'duplicate_photos',allowance_consumed:false,replace_views:[3,6]});
@@ -63,5 +64,10 @@ vm.runInContext(src.replace(/\}\)\(\);\s*$/, 'globalThis.t={run,reset,replaceCas
  t.reset();t.setFiles(photos);mode='malformed';await t.run();assert.ok(t.receipt());assert.equal(els.caseRecoverReportBtn.hidden,false);assert.equal(t.replaceCasePhoto(2,replacement),false);
  t.reset();t.setFiles(photos);mode='legacy';await t.run();assert.ok(t.receipt());assert.equal(els.caseRecoverReportBtn.hidden,false);assert.equal(t.replaceCasePhoto(2,replacement),false);
  assert.equal(events.filter(e=>e.type==='boardSenseStagingDiagnostics').length,diagnosticCount);
+ t.reset();t.setFiles(photos);mode='retake';await t.run();
+ assert.match(els.uploadStatus.textContent,/Replace or remove/);assert.equal(t.pending(),null);
+ const beforeEdit=calls.length;els.sameBoardConfirmation.checked=true;await t.run();
+ assert.equal(t.replaceCasePhoto(2,replacement),true);assert.equal(t.replaceCasePhoto(5,other),true);
+ assert.equal(calls.length,beforeEdit);assert.equal(els.sameBoardConfirmation.checked,false);
  console.log('PASS: uncharged correction retains five files, invalidates old binding, requires explicit fresh analysis, locks interrupted case and recovers exact report; multiple boards require reset; invalid and legacy offers fail closed');
 })().catch(e=>{console.error(e);process.exitCode=1});
