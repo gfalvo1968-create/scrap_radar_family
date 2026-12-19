@@ -23,6 +23,10 @@ available:!ref,delivery_mode:ref?'inline_reference_no_store':undefined,image_url
 message:ref?'Outline withheld for safe reference '+(i+1)+'.':undefined,coordinate_space:{kind:'source_image_pixels',width:640,height:420,preview_width:640,preview_height:420},
 component_index:ref?[]:[{number:i+1,label:'Synthetic region '+(i+1),detector_label:i===0?'Plated contact / keypad pad':'IC-like package',box:{x:40,y:45,w:130,h:65}}]}}});
 const payload={photo_count:6,views,combined:{board_type:'Synthetic print verification - not a live diagnosis',grade:'MEDIUM',confidence:60,score:3,pay_dirt_ready:null,same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD_SYNTHETIC_LONG_IDENTIFIER_FOR_PRINT_WRAP_VERIFICATION_WITHOUT_SPACES_1234567890'}}};
+if (${process.env.SPIKE_CARD_REVIEW === "1"}) {
+ Object.assign(payload.combined,{board_type:'General PCB',confidence:54,equipment_subtype:{inspection_only:true,subtype:'Possible expansion card'}});
+ payload.combined.same_board_verification.same_board=true;
+}
 window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blocked:false}}));
 document.querySelector('.case-inspection-only').open=true;
 `;
@@ -40,6 +44,10 @@ try {
  assert.ok(fs.statSync(dest).size>1000);
  const info=command('pdfinfo',[dest]);console.log(orientation,info.split('\n').filter(l=>/^(Pages|Page size|File size):/.test(l)).join('\n'));
  const txt=command('pdftotext',['-layout',dest,'-']);fs.writeFileSync(path.join(output,'printed-text-'+orientation+'.txt'),txt);
+ if(process.env.SPIKE_CARD_REVIEW==='1'){
+   assert.ok(txt.includes('Possible expansion card (low confidence)'));
+   assert.ok(txt.includes('Family confidence 54%'));
+ }
  assert.doesNotMatch(txt,/Material inspection evidence|Recoverable grams: unmeasured/);
  assert.match(txt,/Pay Dirt inspection eligible:\s*NOT PROVEN/);
  const size=info.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);

@@ -62,3 +62,26 @@ E('case-category').value='board_high';context.audit.refreshCategory();
 assert.equal(E('case-sell-whole-value').textContent,'Enter a board-grade price');
 assert.equal(fetches,cases.length+1);
 console.log('PASS: Sell Whole mirrors the worksheet gross estimate, clears stale values, separates supplied net comparison, and leaves harvest economics unchanged.');
+
+context.document.readyState='loading';
+context.document.addEventListener=()=>{};
+const tray=fs.readFileSync('board_case_tray.js','utf8');
+vm.runInContext(tray.replace(/\}\)\(\);\s*$/, 'globalThis.identityHTML=threeAnswersHTML;})();'),context);
+for(const [same,blocked,review,expected] of [[true,false,true,true],[false,false,true,false],[true,true,true,false],[true,false,false,false]]){
+ const combined={board_type:'Dense Logic / Controller Board',grade:'MANUAL REVIEW',score:0,confidence:54,
+  equipment_subtype:{inspection_only:review,subtype:'Possible expansion card'},
+  same_board_verification:{same_board:same,block_reconciliation:blocked},
+  three_answers:{identity:{answer:'Dense Logic / Controller Board',subtype:'Possible expansion card',confidence:54}}};
+ const before=JSON.stringify(combined);
+ context.audit.render({photo_count:2,views:[view(1),view(2)],combined});
+ const html=E('boardCaseReport').innerHTML;
+ assert.equal(html.includes('<h2>Possible expansion card (low confidence)</h2>'),expected);
+ for(const content of [html,context.identityHTML(combined)]){
+  assert.equal(content.includes('Possible expansion card'),expected);
+  assert.equal(content.includes('Family confidence'),expected);
+  assert.ok(content.includes('Dense Logic / Controller Board'));
+  assert.ok(content.includes('MANUAL REVIEW'));
+ }
+ assert.equal(JSON.stringify(combined),before);
+}
+console.log('PASS tentative card heading, family confidence, unchanged payload and blocked-case fallback');

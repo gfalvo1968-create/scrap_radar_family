@@ -18,8 +18,18 @@ const tests=`
  const fixture=i=>{const c=document.createElement('canvas');c.width=180;c.height=110;const ctx=c.getContext('2d');ctx.fillStyle='rgb('+(20+i*30)+',65,40)';ctx.fillRect(0,0,180,110);ctx.fillStyle='white';ctx.fillText('SYNTHETIC '+i,30,50);return c.toDataURL('image/jpeg')};
  const urls=Array.from({length:6},(_,i)=>fixture(i+1));
  const payload={photo_count:6,views:urls.map((url,i)=>({view_number:i+1,object_gate:{mode:"board"},board_blueprint:{available:true,frame_identity_gate:{block_analysis:false},image_url:url,coordinate_space:{kind:'source_image_pixels',width:360,height:220,preview_width:180,preview_height:110},component_index:[{number:i+1,label:'Synthetic detector candidate',detector_label:i===0||i===5?'Plated contact / keypad pad':'Solder joint',box:{x:36,y:22,w:72,h:44}}]}})),combined:{board_type:'Synthetic UI fixture',grade:'MEDIUM',same_board_verification:{status:'OPERATOR_CONFIRMED_SAME_BOARD'}}};
+if (${process.env.SPIKE_CARD_REVIEW === "1"}) {
+ Object.assign(payload.combined,{board_type:'General PCB',confidence:54,equipment_subtype:{inspection_only:true,subtype:'Possible expansion card'}});
+ payload.combined.same_board_verification.same_board=true;
+}
  const render=()=>window.dispatchEvent(new CustomEvent('boardSenseCaseReport',{detail:{payload,blocked:false}}));
  render();
+ if (payload.combined.equipment_subtype) {
+  const heading=E('boardCaseReport').querySelector('h2');
+  check(heading.textContent==='Possible expansion card (low confidence)','review heading');
+  check(heading.scrollWidth<=heading.clientWidth+1,'heading overflow');
+  check(E('boardCaseReport').textContent.includes('Family confidence 54%'),'family confidence');
+ }
  await Promise.all(q('.case-photo').map(i=>i.decode()));
  check(E('boardCaseReport').textContent.includes('Pay Dirt inspection eligible: NOT PROVEN'),'missing Pay Dirt stays unknown');
  check(q('.case-map-card').length===6,'six report slots');
