@@ -803,7 +803,7 @@ async function run(){
           correctionReview='multiple';
         }
         var message=kind==='clarification'
-          ? 'Tester case paused. If all photos show one physical board, check the confirmation box and tap Verify & Analyze Board Case. Otherwise replace the photos.'
+          ? 'Tester case paused; no completed report is available from this stop. If all photos show one physical board, check the confirmation box and tap Verify & Analyze Board Case to send a new request. Otherwise replace the photos.'
           : 'Tester case stopped. Board identity could not be verified. Choose Start New Board and use photos of one board.';
         E('uploadStatus').textContent=message;
         if(E('predictionBox'))E('predictionBox').textContent=message;
