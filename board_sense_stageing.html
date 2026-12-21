@@ -256,7 +256,7 @@
       finally{button.disabled=false;input.disabled=false}
     });
   }
-  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=36',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=23')})})}
+  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=36',function(){installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=24')})})}
   function loadSpikeDual(d){add(d,'spikeDualLoader','board_spike_dual_staging.js?v=5')}
   function loadTargetArea(d){add(d,'targetAreaDisplayLoader','board_target_area_patch.js?v=2',function(){loadSpikeDual(d)})}
   frame.addEventListener('load',function(){try{var d=this.contentDocument;if(!d)return;installTesterAccess(d);add(d,'inspectionTargetLoader','board_inspection_target.js?v=4',function(){loadTargetArea(d)});if(d.getElementById('spikeScrapBridgeLoader')){loadTray(d);return}var b=d.createElement('script');b.id='spikeScrapBridgeLoader';b.src='board_scrap_bridge.js?v=3';b.async=false;b.onload=function(){loadTray(d)};b.onerror=function(){loadTray(d)};d.body.appendChild(b)}catch(e){console.error('Board Sense staging injection failed',e)}});
