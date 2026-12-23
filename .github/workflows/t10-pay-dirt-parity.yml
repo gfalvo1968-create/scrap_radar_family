@@ -1,8 +1,8 @@
-name: T10 Pay Dirt synthetic parity
+name: T11 synthetic enlargement parity
 on:
   push:
-    branches: [test/t10-pay-dirt-parity-20261223]
-    paths: ['tests/t10-pay-dirt-parity.cjs', '.github/workflows/t10-pay-dirt-parity.yml']
+    branches: [test/t11-enlargement-parity-20261223]
+    paths: ['tests/t11-enlargement-parity.cjs', '.github/workflows/t10-pay-dirt-parity.yml']
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Check offline parity
+      - name: Check offline enlargement parity
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
-        run: node tests/t10-pay-dirt-parity.cjs
+        run: node tests/t11-enlargement-parity.cjs
