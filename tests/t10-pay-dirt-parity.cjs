@@ -34,7 +34,7 @@ const server=http.createServer((req,res)=>{
    if(name!=='missing')combined.pay_dirt_ready=value;
    const views=Array.from({length:6},(_,i)=>({view_number:i+1,board:'synthetic-'+i,board_blueprint:{available:true,image_url:'data:image/jpeg;base64,YQ==',component_index:[]}}));
    window.__renderCompletedCase({photo_count:6,views,combined},'auto',6);
-   const read=id=>document.getElementById(id).textContent.match(/Pay Dirt inspection eligible:\s*(YES|NO|NOT PROVEN)/)?.[1];
+   const read=id=>document.getElementById(id).textContent.match(/Pay Dirt inspection eligible:\s*(NOT PROVEN|YES|NO)/)?.[1];
    out.push({name,expected,dashboard:read('recoveryBox'),report:read('boardCaseReport'),visible:!document.getElementById('boardCaseReport').hidden});
   }
   await new Promise(r=>setTimeout(r,100));
