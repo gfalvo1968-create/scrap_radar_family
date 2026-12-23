@@ -1,0 +1,28 @@
+name: T09 pinned offline browser preflight
+on:
+  push:
+    branches: [test/t09-pinned-browser-preflight-20261223]
+    paths: ['tests/t09-pinned/**', '.github/workflows/t09-pinned-browser.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run offline checks
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node tests/t09-pinned/source-check.cjs
+          node tests/t09-pinned/preflight.cjs

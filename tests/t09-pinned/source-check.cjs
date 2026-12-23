@@ -1,0 +1,17 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+let src=fs.readFileSync(__dirname+'/board_case_report.js','utf8');
+src=src.replace(/\}\)\(\);\s*$/, 'window.testFns={photoViews,auCandidates,refreshTotals,printCase,gradeId,setActive:function(x){active=x}};})();');
+let handlers={},printed=0,cleaned=0,clone,style;
+const report={hidden:false,querySelector:()=>null};
+const fields={'case-weight':{value:'453.59237'},'case-price':{value:'5',dataset:{}},'case-value':{},'case-sell-whole-value':{},'case-basis':{},'case-category':{dataset:{},value:'board_mid'},boardCaseReport:report,boardCaseReportStyle:{textContent:'print css'}};
+const copy={querySelectorAll:()=>[],remove:()=>cleaned++};
+const doc={getElementById:id=>fields[id],head:{appendChild:x=>style=x},body:{appendChild:x=>clone=x},importNode:()=>copy,createElement:()=>({remove:()=>cleaned++})};
+const parent={document:doc,print:()=>printed++,addEventListener:(k,f)=>handlers[k]=f,removeEventListener:()=>{}};
+const win={parent,addEventListener:()=>{},dispatchEvent:()=>{}};
+vm.runInNewContext(src,{window:win,document:doc,URL,CustomEvent:function(){},localStorage:{getItem:()=>null}});
+const views=Array.from({length:6},(_,i)=>{let ref=i===2||i===5;return {board_blueprint:{available:!ref,delivery_mode:ref?'inline_reference_no_store':undefined,image_url:'data:image/jpeg;base64,YQ==',marker_count:ref?0:1,board_region_guard:{active:true},coordinate_space:{kind:'source_image_pixels',width:640,height:420,preview_width:640,preview_height:420},component_index:ref?[]:[{number:i+1,detector_label:i===0?'Plated contact / keypad pad':'IC-like package',box:{x:40,y:45,w:130,h:65}}]}}});
+const f=win.testFns, maps=f.photoViews({views});
+assert.equal(maps.length,6); assert(maps.every(m=>m.url));assert(maps[2].reference&&maps[5].reference);assert.equal(f.auCandidates(maps[0]).length,1);assert.equal(f.auCandidates(maps[2]).length,0);assert.equal(f.gradeId('MEDIUM','synthetic'),'board_mid');
+f.setActive({combined:{grade:'MEDIUM',board_type:'synthetic'}});f.refreshTotals();assert.equal(fields['case-value'].textContent,'$5.00');assert(fields['case-sell-whole-value'].textContent.includes('$5.00'));
+f.printCase();assert.equal(printed,1);assert.equal(clone,copy);assert(style.textContent.includes('print css'));handlers.afterprint();assert.equal(cleaned,2);
+console.log('PASS source-level: six views, references 3/6, candidate filtering, grade mapping, parent print and cleanup (mock DOM only)');
