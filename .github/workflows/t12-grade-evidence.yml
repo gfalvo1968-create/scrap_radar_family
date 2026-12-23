@@ -1,0 +1,17 @@
+name: T12 isolated grade evidence
+on:
+  push:
+    branches: [test/t12-grade-evidence-20261223]
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright
+      - run: node tests/launch_staging_chip_mission.cjs
+      - run: node tests/t12_grade_browser.cjs
