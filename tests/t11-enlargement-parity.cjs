@@ -26,6 +26,7 @@ const server=http.createServer((req,res)=>{
  });
  const page=await ctx.newPage();let errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin);await page.waitForFunction(()=>typeof window.__renderCompletedCase==='function');
+ await page.locator('#enterDashboardBtn').click();
 
  for(const [orientation,width,height] of [['portrait',768,1024],['landscape',1024,768]]){
   await page.setViewportSize({width,height});
