@@ -7,7 +7,60 @@
   function diagnosticGate(data){var x=(data&&data.combined)||data||{};return x.same_board_verification||(x.case_analysis&&x.case_analysis.identity_gate)||x.identity||null}
   function esc(v){return String(v==null?'':v).replace(/[&<>]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]})}
   function isIndependentWholeRequest(r){return !!r&&(r.request_type==='independent_whole_board_identity_photo'||r.detector_reason==='insufficient_independent_whole_board_evidence')}
-  function showDiagnostics(d,data){
+  // Only use the exact local files submitted with this response. No uploads or persistent crops.
+  function appendInspectionCrops(d,panel,pairs,files){
+    if(!Array.isArray(files)||!files.length)return;
+    var w=d.defaultView;
+    if(!w||typeof w.createImageBitmap!=='function')return;
+    function validBox(b){return Array.isArray(b)&&b.length===4&&b.every(function(x){return typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1})&&b[2]>b[0]&&b[3]>b[1]}
+    async function draw(file,box,canvas){
+      var bitmap=await w.createImageBitmap(file);
+      try{
+        var x=box[0]*bitmap.width,y=box[1]*bitmap.height,sw=(box[2]-box[0])*bitmap.width,sh=(box[3]-box[1])*bitmap.height;
+        canvas.width=220;canvas.height=Math.max(1,Math.min(440,Math.round(220*sh/sw)));
+        canvas.getContext('2d').drawImage(bitmap,x,y,sw,sh,0,0,canvas.width,canvas.height);
+      }finally{bitmap.close()}
+    }
+    pairs.forEach(function(p){
+      var g=p.spike_glass_registration||{},v=p.views||[];
+      if(g.status!=='same_face_overlap_candidate'||!Array.isArray(g.inspection_targets)||!Number.isInteger(v[0])||!Number.isInteger(v[1])||!files[v[0]-1]||!files[v[1]-1])return;
+      var targets=g.inspection_targets.slice(0,4).filter(function(t){return t.inspection_only===true&&validBox(t.view_a_box)&&validBox(t.view_b_box)});
+      if(!targets.length)return;
+      var group=d.createElement('div');group.style.cssText='margin-top:12px;border-top:1px solid #777;padding-top:8px';
+      var btn=d.createElement('button');btn.type='button';btn.textContent='Inspect matched regions: photos '+v.join(' / ');
+      var output=d.createElement('div');group.appendChild(btn);group.appendChild(output);panel.appendChild(group);
+      btn.onclick=async function(){
+        btn.disabled=true;output.textContent='Local magnified previews (approximate alignment; not component identification or identity proof).';
+        try{
+          for(var i=0;i<targets.length;i++){
+            var t=targets[i],row=d.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:8px 0';
+            var title=d.createElement('div');title.textContent='Registered landmark '+(i+1);output.appendChild(title);output.appendChild(row);
+            for(var j=0;j<2;j++){
+              var col=d.createElement('div');col.style.cssText='flex:1;min-width:100px;max-width:220px';
+              var label=d.createElement('div');label.textContent='Photo '+v[j];col.appendChild(label);
+              var canvas=d.createElement('canvas');canvas.style.cssText='width:100%;height:auto;background:#111';col.appendChild(canvas);row.appendChild(col);
+              await draw(files[v[j]-1],j===0?t.view_a_box:t.view_b_box,canvas);
+            }
+          }
+        }catch(e){var msg=d.createElement('div');msg.textContent='Local preview unavailable; numerical diagnostics remain valid.';output.appendChild(msg)}
+      };
+    });
+  }
+  function showDiagnostics(d,data,submittedFiles){
+    var review=d.getElementById('spikeReferenceInspectionResults');
+    if(review){
+      var evidence=data&&data.reference_inspection;
+      review.textContent='';
+      if(evidence){
+        var lines=['Reference inspection: '+String(evidence.status||'unknown'),'Evidence only; identity and grading unchanged.'];
+        (evidence.views||[]).forEach(function(v){
+          var p=v.perspective||{}, o=v.original||{};
+          var best=(p.candidates||[])[0];
+          lines.push('View '+v.view_number+': '+(o.status||v.status||'unresolved')+' | '+(p.status||'unresolved')+(best?' | '+best.inliers+' matching points':''));
+        });
+        review.textContent=lines.join('\n');
+      }
+    }
     var old=d.getElementById('stagingFrameDiagnostics');if(old)old.remove();
     var gate=diagnosticGate(data);if(!gate)return;
     var combinedCase=(data&&data.combined)||{};
@@ -41,6 +94,14 @@
         }
       },250);
     }
+    if(gate.status==='NON_BOARD_VIEW_REQUIRES_RETAKE'){
+      var unsupported=gate.unsupported_views||[];
+      var flagged=unsupported.map(function(v){return 'Photo '+v.view+': '+(v.mode==='component'?'component-only classification':'PCB classification unresolved')});
+      setTimeout(function(){
+        var u=d.getElementById('uploadStatus');
+        if(u)u.textContent='Board screening needs review. '+(flagged.length?flagged.join('; ')+'. ':'')+'A failed screening check is not proof of a non-board object. Combined grading remains paused.';
+      },250);
+    }
     var blocks=gate.frame_blocks||[];
     var panel=d.createElement('div');panel.id='stagingFrameDiagnostics';
     panel.style.cssText='position:fixed;left:10px;right:10px;bottom:62px;z-index:99998;max-height:42vh;overflow:auto;background:#080808;color:#e8e8e8;border:1px solid #ffd700;border-radius:12px;padding:10px 12px;font:12px/1.4 monospace;box-shadow:0 0 18px rgba(255,215,0,.25)';
@@ -51,6 +112,13 @@
       var independentLabel=requests.some(isIndependentWholeRequest);
       html+='<div style="margin-top:6px;color:#ffd700"><b>'+(independentLabel?'INDEPENDENT VIEW REQUEST':'CLARIFICATION REQUEST')+'</b></div>';
       requests.forEach(function(r){var prefix=r.flagged_view!=null?'Photo '+esc(r.flagged_view)+': ':'';html+='<div>'+prefix+esc(r.instruction||'Add the requested identity photo.')+'</div>'});
+    }
+    if(gate.status==='NON_BOARD_VIEW_REQUIRES_RETAKE'){
+      html+='<hr><b style="color:#ffd700">PCB SCREENING HOLD</b>';
+      (gate.unsupported_views||[]).forEach(function(v){
+        html+='<br>Photo '+esc(v.view)+': '+esc(v.mode==='component'?'Component-only classification':'PCB classification unresolved')+' • '+esc(v.label||'No label');
+      });
+      html+='<br>Reference evidence is advisory. A screening hold is not a verified non-board identification.';
     }
     if(!blocks.length)html+='<div>No blocked frame diagnostics were returned.</div>';
     blocks.forEach(function(b,n){
@@ -63,6 +131,22 @@
     });
     var combined=(data&&data.combined)||{},tool=combined.spike_tool_use||null,views=(data&&data.views)||[];
     if(views.length){html+='<hr><b style="color:#7dff7d">PHYSICAL FINGERPRINTS</b>';views.forEach(function(v,i){var fp=v.physical_fingerprint||{};html+='<br><b>Photo '+esc(v.view_number||i+1)+'</b> coverage='+esc(fp.coverage||'n/a')+' quality='+esc(fp.geometry_quality||'n/a')+' aspect='+esc(fp.board_aspect==null?'n/a':fp.board_aspect)+' holes='+esc(fp.hole_count==null?'n/a':fp.hole_count)+' landmarks='+esc(fp.landmark_count==null?'n/a':fp.landmark_count)})}
+    // Inspection-only registration diagnostics: no influence on identity or grading.
+    var overlap=(data&&data.photo_overlap_diagnostics)||null;
+    var pairs=overlap&&Array.isArray(overlap.pairs)?overlap.pairs:[];
+    var detailCount=pairs.filter(function(p){return !!p.spike_glass_registration}).length;
+    html+='<hr><b style="color:#00d4ff">SPIKE GLASS • HIGH-DETAIL MATCHING</b>';
+    html+='<br>Inspection only. Matching layouts do not establish unique physical identity.';
+    html+='<br>Pair diagnostics: '+esc(pairs.length)+' • High-detail results: '+esc(detailCount);
+    if(!detailCount)html+='<br>No high-detail registration results returned. Check staging backend version or diagnostic availability.';
+    pairs.forEach(function(p){
+      var g=p.spike_glass_registration||null;
+      var pairLabel=Array.isArray(p.views)?p.views.join(' / '):'unknown';
+      html+='<br><b>Photos '+esc(pairLabel)+'</b> • '+esc(g?g.status:(p.exact_duplicate?'duplicate upload':'high-detail unavailable'));
+      if(!g)return;
+      html+='<br>Mutual matches: '+esc(g.mutual_matches==null?'n/a':g.mutual_matches)+' • Inliers: '+esc(g.inliers==null?'n/a':g.inliers)+' • Inlier fraction: '+esc(g.inlier_fraction==null?'n/a':g.inlier_fraction);
+      if(Array.isArray(g.coverage))html+='<br>Board coverage: '+esc(g.coverage.map(function(v){return typeof v==='number'?(v*100).toFixed(1)+'%':'n/a'}).join(' / '));
+    });
     if(tool){
       html+='<hr><b style="color:#00d4ff">SPIKE TOOL USE</b><br>Status: '+esc(tool.status||'n/a')+'<br>Used: '+esc((tool.tools_used||[]).join(', ')||'none')+'<br>Identity override: '+String(!!tool.identity_override);
       if(tool.independent_whole_view_count!=null)html+='<br>Independent whole-board views: '+esc(tool.independent_whole_view_count);
@@ -71,7 +155,7 @@
       searches.forEach(function(s,i){html+='<br><br><b>Web search photo '+esc(s.view||i+1)+'</b> • '+esc(s.status||'n/a');if(s.query)html+='<br>Query: '+esc(s.query);(s.matches||[]).slice(0,3).forEach(function(m){html+='<br>• '+esc(m.title||'untitled')+(m.source?' ['+esc(m.source)+']':'')});if(s.error)html+='<br>Error: '+esc(s.error)});
       if(tool.reference_consensus){html+='<br><br><b>Reference consensus:</b> '+esc(tool.reference_consensus.support||tool.reference_consensus.status||'n/a');if((tool.reference_consensus.common_tokens||[]).length)html+='<br>Common terms: '+esc(tool.reference_consensus.common_tokens.join(', '))}
     }
-    panel.innerHTML=html;d.body.appendChild(panel);var x=d.getElementById('stagingDiagClose');if(x)x.onclick=function(){panel.remove()};
+    panel.innerHTML=html;d.body.appendChild(panel);appendInspectionCrops(d,panel,pairs,submittedFiles);var x=d.getElementById('stagingDiagClose');if(x)x.onclick=function(){panel.remove()};
   }
   function installTesterAccess(d){
     var w=d.defaultView;if(!w)return;w.API=STAGING_API;
@@ -87,14 +171,20 @@
         var opts=Object.assign({},init||{});
         var headers=new w.Headers(opts.headers||(input&&input.headers)||{});
         headers.delete('x-board-sense-tester-key');
-        if(['/analyze','/analyze-case','/analyze-pair','/analyze-spike-pair'].indexOf(parsed.pathname)!==-1){
+        if(['/analyze','/analyze-case','/analyze-pair','/analyze-spike-pair','/internal/reference-library/verify'].indexOf(parsed.pathname)!==-1){
           var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
           if(key)headers.set('x-board-sense-tester-key',key);
+        }
+        if(parsed.pathname==='/analyze-case' && opts.body instanceof w.FormData){
+          var toggle=d.getElementById('spikeReferenceInspectionToggle');
+          if(toggle&&toggle.checked&&headers.has('x-board-sense-tester-key')&&(opts.body.get('item_kind')||'auto')==='auto'){
+            opts.body.set('reference_inspection','true');
+          }
         }
         opts.headers=headers;opts.redirect='error';
         var request=typeof input==='string'?url:new w.Request(url,input);
         return originalFetch(request,opts).then(function(res){
-          if(parsed.pathname==='/analyze-case')res.clone().json().then(function(data){showDiagnostics(d,data)}).catch(function(){});
+          if(parsed.pathname==='/analyze-case'){var submitted=opts.body instanceof w.FormData?opts.body.getAll('files'):[];res.clone().json().then(function(data){showDiagnostics(d,data,submitted)}).catch(function(){})}
           return res;
         });
       };
@@ -104,6 +194,29 @@
     banner.textContent='STAGING ONLY • Target build 6690f73 • '+STAGING_API+' • build verified in Railway, not by this page';
     banner.style.cssText='padding:10px;background:#332600;color:#ffd700;border:1px solid #ffd700;font:bold 13px monospace;overflow-wrap:anywhere';
     d.body.prepend(banner);
+    if(!d.getElementById('spikeLibraryVerifyBtn')){
+      var verify=d.createElement('button');verify.id='spikeLibraryVerifyBtn';verify.type='button';verify.textContent='Verify SPIKE library';verify.style.cssText='margin:8px;padding:10px;border:1px solid #ffd700;background:#111;color:#ffd700;border-radius:8px';
+      var output=d.createElement('div');output.setAttribute('role','status');output.style.cssText='color:#ffd700;padding:8px;white-space:pre-wrap';
+      verify.onclick=async function(){
+        var key='';try{key=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}
+        if(!key.trim()){output.textContent='Save tester access first.';return}
+        verify.disabled=true;output.textContent='Verifying private library...';
+        try{
+          var res=await window.fetch(STAGING_API+'/internal/reference-library/verify',{method:'POST',headers:{'x-board-sense-tester-key':key.trim()},credentials:'omit',cache:'no-store',redirect:'error'});
+          var data=await res.json();
+          if(res.ok&&data.status==='verified'){output.textContent='Verified: '+data.verified_count+' | Approved: '+data.approved_count+' | Recognition: '+(data.recognition_enabled?'enabled':'disabled')+(data.cached?' (cached)':'')}
+          else{output.textContent='Verification not completed (HTTP '+res.status+'). '+(data.status||'Check tester access and staging.')}
+        }catch(_){output.textContent='Verification request failed. Check staging connection.'}
+        finally{verify.disabled=false}
+      };
+      banner.appendChild(verify);banner.appendChild(output);
+    }
+    if(!d.getElementById('spikeReferenceInspectionToggle')){
+      var label=d.createElement('label');label.style.cssText='display:block;padding:8px;color:#ffd700';
+      var toggle=d.createElement('input');toggle.type='checkbox';toggle.id='spikeReferenceInspectionToggle';toggle.checked=false;
+      label.appendChild(toggle);label.appendChild(d.createTextNode(' Experimental reference inspection (tester only)'));banner.appendChild(label);
+      var review=d.createElement('div');review.id='spikeReferenceInspectionResults';review.setAttribute('role','status');review.style.cssText='white-space:pre-wrap;padding:8px;color:#ffd700';banner.appendChild(review);
+    }
     if(d.getElementById('boardSenseTesterAccessBtn'))return;
     var btn=d.createElement('button');btn.id='boardSenseTesterAccessBtn';btn.type='button';var saved='';try{saved=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}btn.textContent=saved?'✅ STAGING • Tester Access Saved':'🧪 STAGING • Tester Access';btn.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;padding:10px 14px;border-radius:12px;border:1px solid #ffd700;background:#111;color:#ffd700;font-weight:700;box-shadow:0 0 14px rgba(255,215,0,.35)';btn.onclick=function(){var existing='';try{existing=w.localStorage.getItem(TESTER_STORAGE_KEY)||''}catch(_){}var entered=w.prompt(existing?'Tester access is already saved. Enter a NEW key to replace it. Leave blank to keep it. Type CLEAR to disable.':'Enter the Board Sense tester key.','');if(entered===null)return;entered=String(entered).trim();try{if(existing&&!entered){btn.textContent='✅ STAGING • Tester Access Saved';return}if(entered.toUpperCase()==='CLEAR'){w.localStorage.removeItem(TESTER_STORAGE_KEY);btn.textContent='🧪 STAGING • Tester Access';return}if(entered){w.localStorage.setItem(TESTER_STORAGE_KEY,entered);btn.textContent='✅ STAGING • Tester Access Saved'}}catch(_){w.alert('Tester key could not be saved on this browser.')}};d.body.appendChild(btn)
   }
@@ -215,7 +328,7 @@
       finally{button.disabled=false;input.disabled=false}
     });
   }
-  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=24',function(){installTrayPreviews(d);installSingleBoardDiagnostic(d)})}
+  function loadTray(d){add(d,'spikeCaseTrayLoader','board_case_tray.js?v=181',function(){installTrayPreviews(d);installSingleBoardDiagnostic(d);add(d,'boardBoardPriceReferenceLoader','board_price_reference.js?v=2',function(){add(d,'boardCaseReportLoader','board_case_report.js?v=181')})})}
   function loadSpikeDual(d){add(d,'spikeDualLoader','board_spike_dual.js?v=2')}
   function loadTargetArea(d){add(d,'targetAreaDisplayLoader','board_target_area_patch.js?v=2',function(){loadSpikeDual(d)})}
   frame.addEventListener('load',function(){try{var d=this.contentDocument;if(!d)return;installTesterAccess(d);add(d,'inspectionTargetLoader','board_inspection_target.js?v=4',function(){loadTargetArea(d)});if(d.getElementById('spikeScrapBridgeLoader')){loadTray(d);return}var b=d.createElement('script');b.id='spikeScrapBridgeLoader';b.src='board_scrap_bridge.js?v=3';b.async=false;b.onload=function(){loadTray(d)};b.onerror=function(){loadTray(d)};d.body.appendChild(b)}catch(e){console.error('Board Sense staging injection failed',e)}});
