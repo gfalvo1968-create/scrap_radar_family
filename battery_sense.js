@@ -16,19 +16,90 @@
     {id:'L05', name:'Labeled NiMH cells', count:3, mass:0.3, unit:'kg', chemistry:'NiMH', condition:'No issue reported', evidence:'Label documented', quote:null},
     {id:'L06', name:'Embedded / large pack', count:1, mass:null, unit:'lb', chemistry:'Unknown', condition:'Review required', evidence:'Chemistry and mass unverified', quote:null}
   ];
+  fixture.forEach(function(l) { l.application = l.id === 'L01' ? 'Automotive / UPS' : l.id === 'L06' ? 'Embedded' : 'Portable'; l.hazards = []; });
   const factors = {lb:1, kg:1 / 0.45359237, g:0.001 / 0.45359237, oz:1 / 16};
   function pounds(mass, unit) {
-    return typeof mass === 'number' && Number.isFinite(mass) && mass >= 0 && Object.prototype.hasOwnProperty.call(factors, unit) ? mass * factors[unit] : null;
+    if (typeof mass !== 'number' || !Number.isFinite(mass) || mass < 0 || !Object.prototype.hasOwnProperty.call(factors,unit)) return null;
+    const converted = mass * factors[unit];
+    return Number.isFinite(converted) ? converted : null;
   }
   function chemistryOf(label, documented) {
-    const known = ['Lead-acid','Lithium-ion','NiMH','Alkaline','Other documented'];
+    const known = ['Lead-acid','Lithium-ion','NiMH','Alkaline','Primary lithium','NiCd','Zinc-carbon','Other documented','Mixed'];
     return documented === true && known.includes(label) ? label : 'Unknown';
   }
-  function safety(lot) {
-    if (['Smoke / fire / rapid heating'].includes(lot.condition)) return 'Emergency';
-    if (lot.condition !== 'No issue reported' || lot.chemistry === 'Unknown' || pounds(lot.mass,lot.unit) === null) return 'Review';
+  const hazardNames = ['Hot','Swollen','Leaking','Damaged','Punctured','Exposed terminals','Recalled','Hissing / venting','Smoke / fire / rapid heating','Mixed chemistry'];
+  const applications = ['Unknown','Portable','Automotive / UPS','Embedded','Industrial','EV / ESS high voltage','Other'];
+  const emergencyFlags = ['Hissing / venting','Smoke / fire / rapid heating'];
+  const routineChemistries = ['Lead-acid','Lithium-ion','NiMH','Alkaline'];
+  function rawSafety(lot) {
+    const flags = Array.isArray(lot.hazards) ? lot.hazards : [];
+    if (emergencyFlags.includes(lot.condition) || flags.some(function(h) { return emergencyFlags.includes(h); })) return 'Emergency';
+    if (lot.condition !== 'No issue reported' || flags.length ||
+        !routineChemistries.includes(lot.chemistry) ||
+        !['Portable','Automotive / UPS'].includes(lot.application) ||
+        pounds(lot.mass,lot.unit) === null) return 'Review';
     return 'Routine review';
   }
+  function safety(lot) {
+    const current = rawSafety(lot);
+    if (current === 'Emergency' || (lot.hold && lot.hold.level === 'Emergency')) return 'Emergency';
+    if (current !== 'Routine review' || lot.hold) return 'Review';
+    return 'Routine review';
+  }
+  function observation(lot, level) {
+    return {level:level,condition:lot.condition,chemistry:lot.chemistry,application:lot.application,
+      hazards:(lot.hazards || []).slice(),date:lot.date};
+  }
+  function carryHold(lot, previous) {
+    const current = rawSafety(lot);
+    const old = previous && (previous.hold || (rawSafety(previous) !== 'Routine review' ? {level:rawSafety(previous),events:[observation(previous,rawSafety(previous))]} : null));
+    const level = (old && old.level === 'Emergency') || current === 'Emergency' ? 'Emergency' :
+      old || current === 'Review' ? 'Review' : null;
+    const events = old ? old.events.slice() : [];
+    if (current !== 'Routine review') events.push(observation(lot,current));
+    return {...lot,revision:previous ? previous.revision + 1 : 1,
+      hold:level ? {level:level,events:events} : null,
+      reviews:previous ? (previous.reviews || []).slice() : []};
+  }
+  // A production authority must provision trusted qualified-review signing keys.
+  // Empty by design. No browser input can supply a trusted key.
+  const trustedReviewKeys = Object.freeze({});
+  function reviewSnapshot(lot) {
+    return JSON.stringify([lot.id,lot.revision,lot.name,lot.count,lot.mass,lot.unit,lot.chemistry,
+      lot.condition,lot.application,lot.hazards || [],lot.evidence,lot.date,lot.hold]);
+  }
+  function reviewPayload(r) {
+    return JSON.stringify([r.version,r.keyId,r.lotId,r.revision,r.snapshot,r.reviewer,
+      r.qualification,r.reviewedAt,r.reason,r.evidence,r.disposition]);
+  }
+  function validReviewTimestamp(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false;
+    const ms = Date.parse(value);
+    if (!Number.isFinite(ms)) return false;
+    const canonical = value.includes('.') ? value : value.slice(0,-1)+'.000Z';
+    return new Date(ms).toISOString() === canonical;
+  }
+  function createReviewVerifier(keys) {
+    return async function(lot, record) {
+      if (!lot.hold || rawSafety(lot) !== 'Routine review' || !record || record.version !== 1 ||
+          record.disposition !== 'clear' || record.lotId !== lot.id || record.revision !== lot.revision ||
+          record.snapshot !== reviewSnapshot(lot)) throw Error('Review does not match the current lot or active conditions.');
+      const fields = ['keyId','reviewer','qualification','reviewedAt','reason','evidence','signature'];
+      if (fields.some(function(k) { return typeof record[k] !== 'string' || !record[k].trim() || record[k].length > 4000; }) ||
+          !validReviewTimestamp(record.reviewedAt) || Date.parse(record.reviewedAt) > Date.now() ||
+          (lot.hold.events || []).some(function(e) { return e.date && Date.parse(e.date) > Date.parse(record.reviewedAt); }))
+        throw Error('Complete dated qualified-review evidence is required.');
+      if (!Object.prototype.hasOwnProperty.call(keys,record.keyId)) throw Error('No trusted qualified-review authority is configured for this key.');
+      try {
+        const key = await crypto.subtle.importKey('jwk',keys[record.keyId],{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+        const signature = Uint8Array.from(atob(record.signature),function(c) { return c.charCodeAt(0); });
+        const ok = await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,signature,new TextEncoder().encode(reviewPayload(record)));
+        if (!ok) throw Error('Invalid signature');
+      } catch (_) { throw Error('Qualified-review signature could not be verified.'); }
+      return {...lot,revision:lot.revision + 1,hold:null,reviews:(lot.reviews || []).concat([{...record}])};
+    };
+  }
+  const verifyQualifiedReview = createReviewVerifier(trustedReviewKeys);
   function quoteState(lot) {
     if (safety(lot) !== 'Routine review') return 'Safety hold';
     return lot.quote && typeof lot.quote.rate === 'number' && Number.isFinite(lot.quote.rate) && lot.quote.date ? 'Planning rate' : 'Unpriced';
@@ -62,9 +133,45 @@
         (!f.quote || quoteState(l) === f.quote);
     });
   }
+  const conditions = ['No issue reported','Unknown','Hot','Swollen','Leaking','Damaged','Smoke / fire / rapid heating'];
+  function validateLot(input) {
+    const errors = [];
+    const id = String(input.id || '').trim();
+    const name = String(input.name || '').trim();
+    const evidence = String(input.evidence || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) errors.push('Use a lot ID of 1–40 letters, numbers, underscores or hyphens.');
+    if (!name || name.length > 100) errors.push('Enter a battery type up to 100 characters.');
+    if (!Number.isSafeInteger(input.count) || input.count < 1 || input.count > 1000000) errors.push('Enter a positive whole item count.');
+    if (!Object.prototype.hasOwnProperty.call(factors,input.unit) || (input.mass !== null && (!Number.isFinite(input.mass) || input.mass <= 0 || pounds(input.mass,input.unit) === null || pounds(input.mass,input.unit) > 1000000))) errors.push('Enter a positive weight with a valid unit, or leave weight blank.');
+    if (!applications.includes(input.application)) errors.push('Select an application, including Unknown if needed.');
+    if (!Array.isArray(input.hazards) || input.hazards.some(function(h) { return !hazardNames.includes(h); })) errors.push('Select supported hazard flags.');
+    if (!conditions.includes(input.condition)) errors.push('Select a condition.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date || '') || !Number.isFinite(Date.parse(input.date)) || new Date(input.date).toISOString().slice(0,10) !== input.date) errors.push('Enter a valid date.');
+    const chemistry = chemistryOf(input.chemistry,input.documented === true && !!evidence);
+    if (input.chemistry !== 'Unknown' && chemistry === 'Unknown') errors.push('Document the chemistry evidence or select Unknown.');
+    if (evidence.length > 1000) errors.push('Evidence notes must be 1,000 characters or fewer.');
+    return {errors:errors,lot:{id:id,name:name,count:input.count,mass:input.mass,unit:input.unit,chemistry:chemistry,condition:input.condition,application:input.application,hazards:Array.isArray(input.hazards) ? Array.from(new Set(input.hazards)).sort() : [],evidence:evidence || 'No evidence recorded',date:input.date,quote:null}};
+  }
+  function upsertLot(lots, input, editingId) {
+    const result = validateLot(input);
+    if (lots.some(function(l) { return l.id.toLowerCase() === result.lot.id.toLowerCase() && l.id !== editingId; }) || fixture.some(function(l) { return l.id.toLowerCase() === result.lot.id.toLowerCase(); })) result.errors.push('That lot ID already exists or is reserved for the sample.');
+    if (editingId && (result.lot.id !== editingId || !lots.some(function(l) { return l.id === editingId; }))) result.errors.push('The lot being edited was not found or its ID changed.');
+    if (result.errors.length) return {errors:result.errors,lots:lots};
+    const previous = editingId ? lots.find(function(l) { return l.id === editingId; }) : null;
+    const updated = carryHold(result.lot,previous);
+    const next = editingId ? lots.map(function(l) { return l.id === editingId ? updated : l; }) : lots.concat([updated]);
+    const combined = fixture.concat(next);
+    const totalCount = combined.reduce(function(n,l) { return n + l.count; },0);
+    const totalMass = combined.reduce(function(n,l) { return n + (pounds(l.mass,l.unit) || 0); },0);
+    if (!Number.isSafeInteger(totalCount) || totalCount > 1000000000 || !Number.isFinite(totalMass) || totalMass > 1000000000)
+      return {errors:['Inventory totals exceed supported limits.'],lots:lots};
+    return {errors:[],lots:next};
+  }
   function mount(doc) {
     const by = function(id) { return doc.getElementById(id); };
     let sample = false;
+    let session = [];
+    let editingId = null;
     function node(tag, text, cls) {
       const e = doc.createElement(tag);
       if (text !== undefined) e.textContent = text;
@@ -72,7 +179,7 @@
       return e;
     }
     function render() {
-      const all = sample ? fixture : [];
+      const all = (sample ? fixture : []).concat(session);
       const f = {chemistry:by('chemistry').value,safety:by('safety').value,quote:by('quote').value};
       const visible = filter(all,f);
       const t = totals(all);
@@ -98,11 +205,12 @@
       visible.forEach(function(l) {
         const row = node('tr');
         const name = node('td'); const details = node('details'); details.append(node('summary',l.id+' · '+l.name),node('small',l.evidence+' · '+(l.mass === null ? 'Mass not recorded' : l.mass+' '+l.unit+' recorded'))); name.append(details);
+        if (session.includes(l)) { const edit = node('button','Edit lot'); edit.type = 'button'; edit.addEventListener('click',function() { startEdit(l); }); name.append(edit); }
         row.append(name,node('td',l.chemistry),node('td',String(l.count)),
           node('td',pounds(l.mass,l.unit) === null ? 'Unknown' : pounds(l.mass,l.unit).toFixed(2)+' lb'));
         const status = node('td'); const s = safety(l);
         status.append(node('span',s,'badge '+(s === 'Routine review' ? 'ok' : 'hold')));
-        status.append(node('small',l.condition)); row.append(status);
+        status.append(node('small',l.condition+(l.hold ? ' · Recorded hold retained' : ''))); row.append(status);
         const q = node('td'); const state = quoteState(l);
         q.append(node('strong',state));
         if (state === 'Planning rate') {
@@ -113,13 +221,25 @@
       });
       by('empty').hidden = visible.length !== 0;
       by('empty').textContent = all.length ? 'No lots match these filters.' : 'No inventory yet. Load the synthetic sample to explore.';
-      by('mode').textContent = sample ? 'Synthetic demonstration · no real inventory' : 'Empty inventory demonstration';
+      by('mode').textContent = sample ? 'Synthetic sample + session inventory' : 'Session inventory · sample hidden';
       by('sample').setAttribute('aria-pressed',String(sample));
       by('blank').setAttribute('aria-pressed',String(!sample));
       by('reviewCount').textContent = String(t.review);
       by('queue').replaceChildren();
       all.filter(function(l) { return safety(l) !== 'Routine review'; }).forEach(function(l) {
-        by('queue').append(node('li',l.id+' · '+l.name+' — '+l.condition+' · '+safety(l)));
+        const item = node('li',l.id+' · '+l.name+' — '+l.condition+' · '+safety(l)+(l.hold ? ' · Qualified clearance required' : ''));
+        if (session.includes(l) && l.hold) {
+          const inspect = node('button','Review record'); inspect.type = 'button';
+          inspect.addEventListener('click',function() {
+            by('reviewSnapshot').value = reviewSnapshot(l);
+            by('reviewStatus').textContent = 'Snapshot prepared for '+l.id+'. Hold remains active.';
+            by('reviewForm').scrollIntoView({block:'start'});
+          }); item.append(inspect);
+        }
+        if (l.hold) item.append(node('small','Recorded observations: '+l.hold.events.map(function(e) {
+          return e.condition+' / '+(e.hazards || []).join(', ')+' ('+e.level+')';
+        }).join(' · ')));
+        by('queue').append(item);
       });
       if (!t.review) by('queue').append(node('li','No lots currently flagged.'));
     }
@@ -131,9 +251,53 @@
       sample = value;
       ['chemistry','safety','quote'].forEach(function(id) { by(id).value = ''; }); render();
     }
+    const reviewForm = by('reviewForm');
+    reviewForm.addEventListener('submit',async function(event) {
+      event.preventDefault();
+      try {
+        const record = JSON.parse(by('reviewRecord').value);
+        const index = session.findIndex(function(l) { return l.id === record.lotId; });
+        if (index < 0) throw Error('Session lot not found.');
+        const original = session[index];
+        const cleared = await verifyQualifiedReview(original,record);
+        if (session[index] !== original) throw Error('Lot changed during review. Request a new signed review.');
+        session[index] = cleared;
+        by('reviewStatus').textContent = 'Verified qualified review recorded.';
+        by('reviewRecord').value = ''; render();
+      } catch (error) { by('reviewStatus').textContent = 'Hold retained. '+error.message; }
+    });
+    const form = by('intakeForm');
+    function startEdit(l) {
+      editingId = l.id;
+      ['id','name','count','mass','unit','chemistry','condition','evidence','date'].forEach(function(k) {
+        form.elements[k].value = l[k] === null ? '' : String(l[k] || '');
+      });
+      form.elements.application.value = l.application || 'Unknown';
+      hazardNames.forEach(function(h,i) { form.elements['hazard'+i].checked = (l.hazards || []).includes(h); });
+      form.elements.id.readOnly = true;
+      form.elements.documented.checked = l.chemistry !== 'Unknown';
+      by('intakeStatus').textContent = 'Editing '+l.id;
+      by('intake').scrollIntoView({block:'start'});
+    }
+    function resetForm() {
+      editingId = null; form.reset(); form.elements.id.readOnly = false;
+    }
+    form.addEventListener('submit',function(event) {
+      event.preventDefault();
+      const v = function(k) { return form.elements[k].value.trim(); };
+      const input = {id:v('id'),name:v('name'),count:v('count') === '' ? NaN : Number(v('count')),
+        mass:v('mass') === '' ? null : Number(v('mass')),unit:v('unit'),chemistry:v('chemistry'),
+        condition:v('condition'),application:v('application'),hazards:hazardNames.filter(function(h,i) { return form.elements['hazard'+i].checked; }),evidence:v('evidence'),date:v('date'),documented:form.elements.documented.checked};
+      const result = upsertLot(session,input,editingId);
+      if (result.errors.length) { by('intakeStatus').textContent = result.errors.join(' '); return; }
+      session = result.lots;
+      by('intakeStatus').textContent = editingId ? 'Lot updated in this session.' : 'Lot added to this session.';
+      resetForm(); render();
+    });
+    by('cancelEdit').addEventListener('click',function() { resetForm(); by('intakeStatus').textContent = 'Form cleared.'; });
     by('sample').addEventListener('click',function() { setMode(true); });
     by('blank').addEventListener('click',function() { setMode(false); });
     render();
   }
-  return {breakdown:breakdown,fixture:fixture,pounds:pounds,chemistryOf:chemistryOf,safety:safety,quoteState:quoteState,totals:totals,filter:filter,mount:mount};
+  return {rawSafety:rawSafety,reviewSnapshot:reviewSnapshot,reviewPayload:reviewPayload,createReviewVerifier:createReviewVerifier,verifyQualifiedReview:verifyQualifiedReview,hazardNames:hazardNames,breakdown:breakdown,validateLot:validateLot,upsertLot:upsertLot,fixture:fixture,pounds:pounds,chemistryOf:chemistryOf,safety:safety,quoteState:quoteState,totals:totals,filter:filter,mount:mount};
 });

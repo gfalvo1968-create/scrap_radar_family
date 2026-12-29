@@ -7,6 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#091310;--panel:#11221c;--line:#305044;--text:#e8f3ee;--muted:#b2c8bc;--accent:#b9f45c;--warn:#ffd183}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,sans-serif}main{max-width:1180px;margin:auto;padding:clamp(12px,3vw,36px)}h1,h2,h3,p{margin:0 0 .65rem}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.1;letter-spacing:-.04em}h2{font-size:1.35rem}a{color:var(--accent)}.eyebrow{color:var(--accent);font-weight:750;letter-spacing:.12em;font-size:.76rem;text-transform:uppercase}.hero{border-bottom:1px solid var(--line);padding:12px 0 22px}.muted,small{color:var(--muted)}.pill,.badge{display:inline-block;border:1px solid var(--line);border-radius:2rem;padding:4px 12px;font-size:.85rem;font-weight:650}.pill{color:var(--accent)}.panel{margin-top:18px;border:1px solid var(--line);border-radius:16px;padding:clamp(12px,2.3vw,24px);background:var(--panel)}.toolbar,.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.toolbar{margin-top:14px}button,select{font:inherit;color:var(--text);border:1px solid #527361;border-radius:9px;background:#0b1913;padding:10px 13px;min-height:44px}button{cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:#102010;border-color:var(--accent);font-weight:700}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px;margin-top:14px}.metric{background:#0b1913;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.metric span,.metric strong,small{display:block}.metric span{font-size:.85rem;color:var(--muted)}.metric strong{font-size:1.55rem;color:var(--accent)}.filters{margin:12px 0;align-items:end}.filters label{display:grid;gap:4px;flex:1 1 150px;min-width:0;font-size:.9rem;color:var(--muted)}select{width:100%;min-width:0}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:left;font-size:.93rem}th,td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:.8rem}td small{font-size:.8rem;margin-top:3px}summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:5px}.ok{color:var(--accent)}.hold{color:var(--warn);border-color:#86632e;background:#302416}.notice{border-left:3px solid var(--warn);padding:10px 14px;background:#241d12;border-radius:5px;color:#ffe0a6;margin-top:12px}.empty{padding:18px;border:1px dashed var(--line);border-radius:10px}.foot{margin-top:20px;font-size:.85rem;color:var(--muted)}[hidden]{display:none!important}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}form label{display:grid;gap:4px;color:var(--muted);font-size:.9rem}input,textarea{font:inherit;color:var(--text);background:#0b1913;border:1px solid #527361;border-radius:8px;padding:9px;width:100%;min-width:0}form .check{display:flex;align-items:center;gap:8px;margin:12px 0} .check input{width:20px;height:20px}form textarea{resize:vertical}fieldset{border:1px solid var(--line);border-radius:10px;margin-top:12px}fieldset .check{display:inline-flex;margin:5px 10px 5px 0}input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent)}td button{margin-top:8px;font-size:.8rem}
 nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none}nav a:focus-visible{outline:3px solid var(--accent)}
 @media(max-width:680px){table,tbody,tr,td{display:block}thead{display:none}tr{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0;background:#0b1913}td{border:0;padding:5px 0;overflow-wrap:anywhere}td:not(:first-child)::before{content:attr(data-label) ' · ';color:var(--muted);font-size:.8rem}td:first-child{border-bottom:1px solid var(--line);padding-bottom:8px}.tablewrap{overflow:visible}.toolbar button{flex:1 1 130px}}
 </style>
@@ -17,13 +18,13 @@ nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-
 <p class="eyebrow">Scrap Radar Family · Battery Sense</p>
 <h1>Battery dashboard</h1>
 <p class="muted">Inventory visibility, chemistry evidence and safety review.</p>
-<span class="pill">SCR-2 · Offline preview</span>
+<span class="pill">SCR-2–4 · Safety correction preview</span>
 <div class="toolbar" role="group" aria-label="Demonstration mode">
-<button id="blank" aria-pressed="true">Empty inventory</button>
+<button id="blank" aria-pressed="true">Session only</button>
 <button id="sample" aria-pressed="false">Load synthetic sample</button>
 </div>
 <p id="mode" class="muted" style="margin-top:10px" aria-live="polite"></p>
-<nav class="toolbar" aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#chemistrySummary">Chemistry</a><a href="#inventory">Lots</a><a href="#safetyReview">Safety queue</a></nav>
+<nav class="toolbar" aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#chemistrySummary">Chemistry</a><a href="#inventory">Lots</a><a href="#intake">Intake</a><a href="#safetyReview">Safety queue</a></nav>
 </header>
 <section class="panel" aria-labelledby="overview"><h2 id="overview">Inventory overview</h2>
 <p class="muted">All lots, including held and unknown items. Missing weight is excluded from the known total.</p>
@@ -35,7 +36,7 @@ nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-
 <section class="panel" aria-labelledby="inventory"><h2 id="inventory">Lot inspection</h2>
 <p class="muted">Expand a lot name to see its recorded evidence. Filters apply to the list only.</p>
 <div class="filters">
-<label>Chemistry<select id="chemistry"><option value="">All chemistry</option><option>Lead-acid</option><option>Lithium-ion</option><option>NiMH</option><option>Alkaline</option><option>Other documented</option><option>Unknown</option></select></label>
+<label>Chemistry<select id="chemistry"><option value="">All chemistry</option><option>Lead-acid</option><option>Lithium-ion</option><option>NiMH</option><option>Alkaline</option><option>Primary lithium</option><option>NiCd</option><option>Zinc-carbon</option><option>Other documented</option><option>Mixed</option><option>Unknown</option></select></label>
 <label>Safety<select id="safety"><option value="">All safety states</option><option>Routine review</option><option>Review</option><option>Emergency</option></select></label>
 <label>Quote<select id="quote"><option value="">All quote states</option><option>Planning rate</option><option>Unpriced</option><option>Safety hold</option></select></label>
 <button id="reset">Reset filters</button>
@@ -44,15 +45,38 @@ nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-
 <div class="tablewrap"><table><thead><tr><th>Lot</th><th>Chemistry</th><th>Items</th><th>Weight</th><th>Safety</th><th>Quote</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="empty" class="empty" hidden></p>
 </section>
+<section class="panel" id="intake"><h2>Battery intake</h2>
+<p class="muted">Add or edit a record for this browser session. Records are lost on refresh. Enter observed facts only. Do not handle a suspect battery to complete this form.</p>
+<form id="intakeForm">
+<div class="formgrid">
+<label>Lot ID<input name="id" maxlength="40" required placeholder="e.g. B001"></label>
+<label>Battery type<input name="name" maxlength="100" required placeholder="e.g. laptop pack"></label>
+<label>Item count<input name="count" type="number" min="1" step="1" required></label>
+<label>Weight (optional)<input name="mass" type="number" min="0" step="any"></label>
+<label>Weight unit<select name="unit"><option>lb</option><option>kg</option><option>g</option><option>oz</option></select></label>
+<label>Documented chemistry<select name="chemistry"><option>Unknown</option><option>Lead-acid</option><option>Lithium-ion</option><option>NiMH</option><option>Alkaline</option><option>Primary lithium</option><option>NiCd</option><option>Zinc-carbon</option><option>Other documented</option><option>Mixed</option></select></label>
+<label>Observed condition<select name="condition"><option>Unknown</option><option>No issue reported</option><option>Hot</option><option>Swollen</option><option>Leaking</option><option>Damaged</option><option>Smoke / fire / rapid heating</option></select></label>
+<label>Application<select name="application" required><option>Unknown</option><option>Portable</option><option>Automotive / UPS</option><option>Embedded</option><option>Industrial</option><option>EV / ESS high voltage</option><option>Other</option></select></label>
+<label>Record date<input name="date" type="date" required></label>
+</div>
+<fieldset><legend>Observed hazard flags</legend><label class="check"><input type="checkbox" name="hazard0"> Hot</label><label class="check"><input type="checkbox" name="hazard1"> Swollen</label><label class="check"><input type="checkbox" name="hazard2"> Leaking</label><label class="check"><input type="checkbox" name="hazard3"> Damaged</label><label class="check"><input type="checkbox" name="hazard4"> Punctured</label><label class="check"><input type="checkbox" name="hazard5"> Exposed terminals</label><label class="check"><input type="checkbox" name="hazard6"> Recalled</label><label class="check"><input type="checkbox" name="hazard7"> Hissing / venting</label><label class="check"><input type="checkbox" name="hazard8"> Smoke / fire / rapid heating</label><label class="check"><input type="checkbox" name="hazard9"> Mixed chemistry</label></fieldset>
+<label class="check"><input name="documented" type="checkbox"> Chemistry supported by recorded label or documentation</label>
+<label>Evidence notes<textarea name="evidence" maxlength="1000" rows="3" placeholder="Label or documentation reference, and observed condition"></textarea></label>
+<div class="toolbar"><button type="submit">Save lot to session</button><button type="button" id="cancelEdit">Clear form</button></div>
+<p id="intakeStatus" role="status" class="muted"></p>
+</form></section>
 <section class="panel" id="safetyReview"><h2>Safety review</h2>
 <p><strong id="reviewCount">0</strong> lots need review or emergency attention.</p>
 <p class="muted">Unknown chemistry, missing mass or reported condition issues require review. A favorable rate never clears a safety hold. Routine review is not a safety certification.</p>
 <ul id="queue" aria-label="Flagged lots"></ul>
-<div class="notice">For smoke, fire or rapid heating, move away and contact emergency services. Do not handle the battery. Refer flagged items to a qualified battery safety professional.</div>
+<div class="notice">If smoke, fire, hissing, venting or rapid heating is occurring, move away, evacuate as appropriate and call 911 from safety. Do not handle, charge or inspect the battery further. Flagged lots require qualified review.</div>
+<p class="muted" style="margin-top:12px">Editing a condition cannot clear a recorded hold. Only a matching, signed qualified-review disposition can clear an eligible lot. No trusted reviewer authority is configured in this preview.</p>
+<form id="reviewForm"><label>Current lot snapshot<textarea id="reviewSnapshot" rows="3" readonly></textarea></label><label>Signed review record (JSON)<textarea id="reviewRecord" rows="3" required placeholder="Authorized signed review record"></textarea></label>
+<div class="toolbar"><button type="submit">Verify qualified review</button></div><p id="reviewStatus" role="status"></p></form>
 <p style="margin-top:12px"><a href="https://www.epa.gov/recycle/used-lithium-ion-batteries" target="_blank" rel="noopener noreferrer">EPA battery recycling guidance</a></p>
 </section>
 <section class="panel"><h2>Next development steps</h2>
-<p class="muted">Intake and safety workflows come next. Pricing, saved inventory and export remain pending. This preview uses only fictional records and does not contact a buyer.</p>
+<p class="muted">Pricing, saved inventory and export remain pending. Intake and safety are session-only previews. This preview uses only fictional records and does not contact a buyer.</p>
 </section>
 <p class="foot">Scrap Radar Family · Synthetic fixture F1 · No release approval</p>
 </main></body></html>
