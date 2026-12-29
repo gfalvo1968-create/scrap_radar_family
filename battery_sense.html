@@ -8,6 +8,7 @@
 :root{color-scheme:dark;--bg:#091310;--panel:#11221c;--line:#305044;--text:#e8f3ee;--muted:#b2c8bc;--accent:#b9f45c;--warn:#ffd183}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,sans-serif}main{max-width:1180px;margin:auto;padding:clamp(12px,3vw,36px)}h1,h2,h3,p{margin:0 0 .65rem}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.1;letter-spacing:-.04em}h2{font-size:1.35rem}a{color:var(--accent)}.eyebrow{color:var(--accent);font-weight:750;letter-spacing:.12em;font-size:.76rem;text-transform:uppercase}.hero{border-bottom:1px solid var(--line);padding:12px 0 22px}.muted,small{color:var(--muted)}.pill,.badge{display:inline-block;border:1px solid var(--line);border-radius:2rem;padding:4px 12px;font-size:.85rem;font-weight:650}.pill{color:var(--accent)}.panel{margin-top:18px;border:1px solid var(--line);border-radius:16px;padding:clamp(12px,2.3vw,24px);background:var(--panel)}.toolbar,.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.toolbar{margin-top:14px}button,select{font:inherit;color:var(--text);border:1px solid #527361;border-radius:9px;background:#0b1913;padding:10px 13px;min-height:44px}button{cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:#102010;border-color:var(--accent);font-weight:700}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px;margin-top:14px}.metric{background:#0b1913;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.metric span,.metric strong,small{display:block}.metric span{font-size:.85rem;color:var(--muted)}.metric strong{font-size:1.55rem;color:var(--accent)}.filters{margin:12px 0;align-items:end}.filters label{display:grid;gap:4px;flex:1 1 150px;min-width:0;font-size:.9rem;color:var(--muted)}select{width:100%;min-width:0}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:left;font-size:.93rem}th,td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:.8rem}td small{font-size:.8rem;margin-top:3px}summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:5px}.ok{color:var(--accent)}.hold{color:var(--warn);border-color:#86632e;background:#302416}.notice{border-left:3px solid var(--warn);padding:10px 14px;background:#241d12;border-radius:5px;color:#ffe0a6;margin-top:12px}.empty{padding:18px;border:1px dashed var(--line);border-radius:10px}.foot{margin-top:20px;font-size:.85rem;color:var(--muted)}[hidden]{display:none!important}
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}form label{display:grid;gap:4px;color:var(--muted);font-size:.9rem}input,textarea{font:inherit;color:var(--text);background:#0b1913;border:1px solid #527361;border-radius:8px;padding:9px;width:100%;min-width:0}form .check{display:flex;align-items:center;gap:8px;margin:12px 0} .check input{width:20px;height:20px}form textarea{resize:vertical}input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent)}td button{margin-top:8px;font-size:.8rem}
+nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none}nav a:focus-visible{outline:3px solid var(--accent)}
 @media(max-width:680px){table,tbody,tr,td{display:block}thead{display:none}tr{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0;background:#0b1913}td{border:0;padding:5px 0;overflow-wrap:anywhere}td:not(:first-child)::before{content:attr(data-label) ' · ';color:var(--muted);font-size:.8rem}td:first-child{border-bottom:1px solid var(--line);padding-bottom:8px}.tablewrap{overflow:visible}.toolbar button{flex:1 1 130px}}
 </style>
 <script defer src="battery_sense.js"></script>
@@ -23,11 +24,15 @@
 <button id="sample" aria-pressed="false">Load synthetic sample</button>
 </div>
 <p id="mode" class="muted" style="margin-top:10px" aria-live="polite"></p>
+<nav class="toolbar" aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#chemistrySummary">Chemistry</a><a href="#inventory">Lots</a><a href="#intake">Intake</a><a href="#safetyReview">Safety queue</a></nav>
 </header>
 <section class="panel" aria-labelledby="overview"><h2 id="overview">Inventory overview</h2>
 <p class="muted">All lots, including held and unknown items. Missing weight is excluded from the known total.</p>
 <div id="metrics" class="metrics"></div>
 </section>
+<section class="panel" aria-labelledby="chemistrySummary"><h2 id="chemistrySummary">Chemistry breakdown</h2>
+<p class="muted">All lots by documented chemistry. Unknown chemistry is included separately.</p>
+<div id="breakdown" class="metrics"></div></section>
 <section class="panel" aria-labelledby="inventory"><h2 id="inventory">Lot inspection</h2>
 <p class="muted">Expand a lot name to see its recorded evidence. Filters apply to the list only.</p>
 <div class="filters">
@@ -58,7 +63,7 @@
 <div class="toolbar"><button type="submit">Save lot to session</button><button type="button" id="cancelEdit">Clear form</button></div>
 <p id="intakeStatus" role="status" class="muted"></p>
 </form></section>
-<section class="panel"><h2>Safety review</h2>
+<section class="panel" id="safetyReview"><h2>Safety review</h2>
 <p><strong id="reviewCount">0</strong> lots need review or emergency attention.</p>
 <p class="muted">Unknown chemistry, missing mass or reported condition issues require review. A favorable rate never clears a safety hold. Routine review is not a safety certification.</p>
 <ul id="queue" aria-label="Flagged lots"></ul>
