@@ -62,9 +62,36 @@
         (!f.quote || quoteState(l) === f.quote);
     });
   }
+  const conditions = ['No issue reported','Unknown','Hot','Swollen','Leaking','Damaged','Smoke / fire / rapid heating'];
+  function validateLot(input) {
+    const errors = [];
+    const id = String(input.id || '').trim();
+    const name = String(input.name || '').trim();
+    const evidence = String(input.evidence || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) errors.push('Use a lot ID of 1–40 letters, numbers, underscores or hyphens.');
+    if (!name || name.length > 100) errors.push('Enter a battery type up to 100 characters.');
+    if (!Number.isSafeInteger(input.count) || input.count < 1) errors.push('Enter a positive whole item count.');
+    if (input.mass !== null && (!Number.isFinite(input.mass) || input.mass <= 0 || !Object.prototype.hasOwnProperty.call(factors,input.unit))) errors.push('Enter a positive weight with a valid unit, or leave weight blank.');
+    if (!conditions.includes(input.condition)) errors.push('Select a condition.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date || '') || !Number.isFinite(Date.parse(input.date)) || new Date(input.date).toISOString().slice(0,10) !== input.date) errors.push('Enter a valid date.');
+    const chemistry = chemistryOf(input.chemistry,input.documented === true && !!evidence);
+    if (input.chemistry !== 'Unknown' && chemistry === 'Unknown') errors.push('Document the chemistry evidence or select Unknown.');
+    if (evidence.length > 1000) errors.push('Evidence notes must be 1,000 characters or fewer.');
+    return {errors:errors,lot:{id:id,name:name,count:input.count,mass:input.mass,unit:input.unit,chemistry:chemistry,condition:input.condition,evidence:evidence || 'No evidence recorded',date:input.date,quote:null}};
+  }
+  function upsertLot(lots, input, editingId) {
+    const result = validateLot(input);
+    if (lots.some(function(l) { return l.id.toLowerCase() === result.lot.id.toLowerCase() && l.id !== editingId; }) || fixture.some(function(l) { return l.id.toLowerCase() === result.lot.id.toLowerCase(); })) result.errors.push('That lot ID already exists or is reserved for the sample.');
+    if (editingId && (result.lot.id !== editingId || !lots.some(function(l) { return l.id === editingId; }))) result.errors.push('The lot being edited was not found or its ID changed.');
+    if (result.errors.length) return {errors:result.errors,lots:lots};
+    const next = editingId ? lots.map(function(l) { return l.id === editingId ? result.lot : l; }) : lots.concat([result.lot]);
+    return {errors:[],lots:next};
+  }
   function mount(doc) {
     const by = function(id) { return doc.getElementById(id); };
     let sample = false;
+    let session = [];
+    let editingId = null;
     function node(tag, text, cls) {
       const e = doc.createElement(tag);
       if (text !== undefined) e.textContent = text;
@@ -72,7 +99,7 @@
       return e;
     }
     function render() {
-      const all = sample ? fixture : [];
+      const all = (sample ? fixture : []).concat(session);
       const f = {chemistry:by('chemistry').value,safety:by('safety').value,quote:by('quote').value};
       const visible = filter(all,f);
       const t = totals(all);
@@ -98,6 +125,7 @@
       visible.forEach(function(l) {
         const row = node('tr');
         const name = node('td'); const details = node('details'); details.append(node('summary',l.id+' · '+l.name),node('small',l.evidence+' · '+(l.mass === null ? 'Mass not recorded' : l.mass+' '+l.unit+' recorded'))); name.append(details);
+        if (session.includes(l)) { const edit = node('button','Edit lot'); edit.type = 'button'; edit.addEventListener('click',function() { startEdit(l); }); name.append(edit); }
         row.append(name,node('td',l.chemistry),node('td',String(l.count)),
           node('td',pounds(l.mass,l.unit) === null ? 'Unknown' : pounds(l.mass,l.unit).toFixed(2)+' lb'));
         const status = node('td'); const s = safety(l);
@@ -113,13 +141,14 @@
       });
       by('empty').hidden = visible.length !== 0;
       by('empty').textContent = all.length ? 'No lots match these filters.' : 'No inventory yet. Load the synthetic sample to explore.';
-      by('mode').textContent = sample ? 'Synthetic demonstration · no real inventory' : 'Empty inventory demonstration';
+      by('mode').textContent = sample ? 'Synthetic sample + session inventory' : 'Session inventory · sample hidden';
       by('sample').setAttribute('aria-pressed',String(sample));
       by('blank').setAttribute('aria-pressed',String(!sample));
       by('reviewCount').textContent = String(t.review);
       by('queue').replaceChildren();
       all.filter(function(l) { return safety(l) !== 'Routine review'; }).forEach(function(l) {
-        by('queue').append(node('li',l.id+' · '+l.name+' — '+l.condition+' · '+safety(l)));
+        const item = node('li',l.id+' · '+l.name+' — '+l.condition+' · '+safety(l));
+        by('queue').append(item);
       });
       if (!t.review) by('queue').append(node('li','No lots currently flagged.'));
     }
@@ -131,9 +160,36 @@
       sample = value;
       ['chemistry','safety','quote'].forEach(function(id) { by(id).value = ''; }); render();
     }
+    const form = by('intakeForm');
+    function startEdit(l) {
+      editingId = l.id;
+      ['id','name','count','mass','unit','chemistry','condition','evidence','date'].forEach(function(k) {
+        form.elements[k].value = l[k] === null ? '' : String(l[k] || '');
+      });
+      form.elements.id.readOnly = true;
+      form.elements.documented.checked = l.chemistry !== 'Unknown';
+      by('intakeStatus').textContent = 'Editing '+l.id;
+      by('intake').scrollIntoView({block:'start'});
+    }
+    function resetForm() {
+      editingId = null; form.reset(); form.elements.id.readOnly = false;
+    }
+    form.addEventListener('submit',function(event) {
+      event.preventDefault();
+      const v = function(k) { return form.elements[k].value.trim(); };
+      const input = {id:v('id'),name:v('name'),count:v('count') === '' ? NaN : Number(v('count')),
+        mass:v('mass') === '' ? null : Number(v('mass')),unit:v('unit'),chemistry:v('chemistry'),
+        condition:v('condition'),evidence:v('evidence'),date:v('date'),documented:form.elements.documented.checked};
+      const result = upsertLot(session,input,editingId);
+      if (result.errors.length) { by('intakeStatus').textContent = result.errors.join(' '); return; }
+      session = result.lots;
+      by('intakeStatus').textContent = editingId ? 'Lot updated in this session.' : 'Lot added to this session.';
+      resetForm(); render();
+    });
+    by('cancelEdit').addEventListener('click',function() { resetForm(); by('intakeStatus').textContent = 'Form cleared.'; });
     by('sample').addEventListener('click',function() { setMode(true); });
     by('blank').addEventListener('click',function() { setMode(false); });
     render();
   }
-  return {breakdown:breakdown,fixture:fixture,pounds:pounds,chemistryOf:chemistryOf,safety:safety,quoteState:quoteState,totals:totals,filter:filter,mount:mount};
+  return {breakdown:breakdown,validateLot:validateLot,upsertLot:upsertLot,fixture:fixture,pounds:pounds,chemistryOf:chemistryOf,safety:safety,quoteState:quoteState,totals:totals,filter:filter,mount:mount};
 });
