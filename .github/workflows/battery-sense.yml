@@ -1,0 +1,21 @@
+name: Battery Sense checks
+on:
+  pull_request:
+    paths:
+      - 'battery_sense.*'
+      - 'tests/test_battery_sense*.cjs'
+      - '.github/workflows/battery-sense.yml'
+jobs:
+  battery-sense:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check dashboard and intake
+        run: |
+          node --check battery_sense.js
+          for test_file in tests/test_battery_sense*.cjs; do
+            node "$test_file"
+          done
