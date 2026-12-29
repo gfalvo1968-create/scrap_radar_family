@@ -13,7 +13,7 @@ function quoteFor(id){try{var q=JSON.parse(localStorage.getItem(KEY)||'{}'),n=nu
 function priceNote(id){var q=quoteFor(id),r=buyerReference(id);if(q!=null)return 'Saved local buyer quote on this device. Confirm it is still current.';if(!r)return 'No board planning price available; enter a buyer quote. Metal spot prices are not board payouts.';return 'U.S. buyer-sample planning estimate dated '+esc(r.date)+(r.stale?' • reference is over 30 days old':'')+'. Sample rates: '+r.samples.map(function(x){return '<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.buyer)+' '+cash(x.price)+'/lb</a>'}).join(' and ')+'. Not a nationwide survey or guaranteed payout.'}
 function refreshCategory(){var id=E('case-category').value,q=quoteFor(id),r=buyerReference(id),input=E('case-price');input.value=q!=null?q:r?r.price:'';input.dataset.edited='no';input.dataset.origin=q!=null?'saved local buyer quote':r?'dated U.S. buyer-sample planning estimate':'entered price';E('case-price-label').textContent='Planning price for '+(CATEGORIES.find(function(x){return x[0]===id})||['','selected board'])[1]+' ($/lb)';E('case-price-note').innerHTML=priceNote(id);refreshTotals()}
 function sourceBlueprint(p){var d=p.combined||{},b=d.board_blueprint||{};if(b.available&&b.image_url)return b;var views=p.views||[];for(var i=0;i<views.length;i++){b=views[i]&&views[i].board_blueprint||{};if(b.available&&b.image_url)return b}return null}
-function photoViews(p){var views=(p.views||[]).map(function(v,i){return {label:'Photo '+(v.view_number||i+1),blueprint:v.board_blueprint||{}}}).filter(function(v){return v.blueprint.available&&v.blueprint.image_url});if(views.length)return views.slice(0,2);var b=sourceBlueprint(p);return b?[{label:'Selected board view',blueprint:b}]:[]}
+function photoViews(p){var views=(p.views||[]).map(function(v,i){return {label:'Photo '+(v.view_number||i+1),blueprint:v.board_blueprint||{}}}).filter(function(v){return v.blueprint.available&&v.blueprint.image_url});if(views.length)return views;var b=sourceBlueprint(p);return b?[{label:'Selected board view',blueprint:b}]:[]}
 function style(){if(E('boardCaseReportStyle'))return;var s=document.createElement('style');s.id='boardCaseReportStyle';s.textContent=`
 #boardCaseReport{background:#080b07;color:#f2f5e9;border:2px solid #bfe82a;border-radius:18px;padding:18px;margin:18px 0;box-shadow:0 0 22px #bbf52325}
 #boardCaseReport *{box-sizing:border-box}#boardCaseReport h2{color:#d6ff00;margin:0 0 6px}#boardCaseReport h3{color:#d6ff00;margin:12px 0 8px}
@@ -25,7 +25,7 @@ function style(){if(E('boardCaseReportStyle'))return;var s=document.createElemen
 #boardCaseReport .case-number{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#d6ff00;color:#090909;width:26px;height:26px;margin-right:7px;font-weight:bold}
 #boardCaseReport .case-note{color:#c2c8b4;font-size:.89rem}#boardCaseReport label{display:block;color:#d6ff00;font-weight:600}#boardCaseReport input,#boardCaseReport select{width:100%;padding:9px;margin:5px 0;color:white;background:#0b0f0b;border:1px solid #829a36;border-radius:7px;font-size:1rem}
 #boardCaseReport button{padding:9px 12px;border:1px solid #d6ff00;background:#141a10;color:#d6ff00;border-radius:8px;cursor:pointer}#boardCaseReport .case-total{font-size:1.35rem;color:#e7ff98;font-weight:bold}
-@media print{body *{visibility:hidden!important}#boardCaseReport,#boardCaseReport *{visibility:visible!important}#boardCaseReport{position:absolute;left:0;top:0;width:100%;color:#111;background:white;border:0;box-shadow:none}#boardCaseReport .case-card,#boardCaseReport .case-index-item{background:white;color:#111;border-color:#777}#boardCaseReport h2,#boardCaseReport h3,#boardCaseReport b,#boardCaseReport label,#boardCaseReport .case-kicker{color:#111!important}#boardCaseReport button{display:none}#boardCaseReport .case-photo{max-height:500px}#boardCaseReport .case-note{color:#333}}
+
 `;document.head.appendChild(s)}
 function ensure(){var box=E('boardCaseReport');if(box)return box;var anchor=E('blueprintBox');if(!anchor)return null;style();box=document.createElement('section');box.id='boardCaseReport';box.setAttribute('aria-live','polite');anchor.closest('section').insertAdjacentElement('afterend',box);box.hidden=true;return box}
 function marketHTML(d){var m=market||{},metals=m.metals||{},rows=[['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['palladium','Palladium'],['iridium','Iridium']];return '<div class="case-grid">'+rows.map(function(row){var x=metals[row[0]]||{},ok=x.available&&number(x.price)>0;return '<div class="case-card"><b>'+row[1]+'</b><br>'+(ok?cash(x.price)+' / '+esc(x.unit||'unit'):'Market price unavailable')+'<br><span class="case-note">'+(ok?'Price date: '+esc(x.source_price_date||'unverified')+(x.stale?' • stale':''):'')+' • Recoverable quantity unmeasured</span></div>'}).join('')+'</div><p class="case-note">Scrap Radar market references are metal prices, not the amount in this board or a refiner payout. A yield or assay is required for metal-specific recovery dollars.</p>'}
@@ -39,8 +39,81 @@ box.hidden=false;box.innerHTML='<div class="case-head"><div><div class="case-kic
 '<h3>Whole-board value worksheet</h3><p class="case-note"><b>Estimated value — not an exact price.</b> Buyer payout depends on grade, weight, condition, location and the quote available at sale.</p><div class="case-grid"><div class="case-card"><label>Buyer board category<select id="case-category"><option value="">Choose buyer category</option>'+CATEGORIES.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===boardId?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</select></label><span class="case-note">Original make and model are optional. Choose the buyer category using the board and any known origin; buyer acceptance remains unconfirmed. SPIKE’s visual recovery grade is separate from this sale category.</span><label>Board weight (grams)<input id="case-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter scale weight"></label><span class="case-note">Weight may be added after the photo scan.</span></div><div class="case-card"><label><span id="case-price-label">Buyer price for '+esc(boardId||'selected board')+' ($/lb)</span><input id="case-price" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter a price" value="'+(price==null?'':price)+'"></label><span class="case-note" id="case-price-note">'+priceNote(boardId)+'</span></div><div class="case-card"><b>Estimated gross sale whole — not an exact price</b><br><span class="case-total" id="case-value"></span><br><span class="case-note" id="case-basis"></span></div></div>'+
 '<h3>Selective and deeper recovery</h3><div class="case-grid">'+(['SELL WHOLE','SELECTIVE HARVEST','DEEPER RECOVERY'].map(function(name){var x=pathRows.find(function(row){return row&&String(row.path||'').toUpperCase()===name});return '<div class="case-card"><b>'+name+' • ESTIMATED VALUE</b><br>'+(x&&x.status!=='needs_value'&&x.net_value!=null?'Entered-value comparison: '+cash(x.net_value):'No measured yield / buyer offer entered')+'<br><span class="case-note">'+(name==='SELL WHOLE'?'Board weight × board-grade buyer price.':name==='SELECTIVE HARVEST'?'Parts payout + remaining board payout − costs.':'Recovered payout + residual payout − costs; assay and refiner terms matter.')+'</span></div>'}).join(''))+'</div>'+
 '<h3>Scrap Radar metal market context</h3><div id="case-market">Loading market data…</div><p class="case-note">This is a working board report. Detector markers identify areas to inspect. Quotes and measured weights support dollar totals; the recovery score is not a dollar amount. Print while this case is open; uploaded photos are not saved in this browser report.</p>';
-var input=E('case-price');input.dataset.origin=quote!=null?'saved local buyer quote':reference?'dated U.S. buyer-sample planning estimate':'entered price';E('case-category').addEventListener('change',function(){this.dataset.edited='yes';refreshCategory()});['case-weight','case-price'].forEach(function(id){E(id).addEventListener('input',function(){if(id==='case-price')this.dataset.edited='yes';refreshTotals()})});E('case-print').onclick=function(){window.print()};refreshTotals();loadMarket()}
+var input=E('case-price');input.dataset.origin=quote!=null?'saved local buyer quote':reference?'dated U.S. buyer-sample planning estimate':'entered price';E('case-category').addEventListener('change',function(){this.dataset.edited='yes';refreshCategory()});['case-weight','case-price'].forEach(function(id){E(id).addEventListener('input',function(){if(id==='case-price')this.dataset.edited='yes';refreshTotals()})});E('case-print').onclick=openPrintPreview;refreshTotals();loadMarket()}
+// A separate document avoids the host page's print visibility rules on iOS.
+function openPrintPreview(){
+  var report=E('boardCaseReport');
+  if(!report||report.hidden||!active)return;
+  var preview=window.open('','_blank');
+  if(!preview){window.alert('Allow pop-ups for this site, then open Print / Save PDF again.');return}
+  var doc=preview.document;
+  doc.open();
+  doc.write('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Board Sense print preview</title></head><body></body></html>');
+  doc.close();
+  var styleNode=doc.createElement('style');
+  styleNode.textContent=[
+    'body{font:15px/1.45 Arial,sans-serif;color:#171717;background:white;margin:20px auto;padding:0 16px;max-width:850px}',
+    'h2,h3{color:#171717;break-after:avoid} h3{margin-top:20px} .case-note{font-size:.9em;color:#333}',
+    '.case-card,.case-index-item,.print-view{border:1px solid #aaa;border-radius:5px;padding:9px;margin:7px 0;overflow-wrap:anywhere}',
+    '.case-grid,.case-index{display:block} .case-number{font-weight:bold;margin-right:5px}',
+    '.case-photo{display:block;width:auto;max-width:100%;max-height:170mm;object-fit:contain;margin:8px auto}',
+    '.case-head{border-bottom:1px solid #888;padding-bottom:10px} .case-kicker{font-weight:bold;letter-spacing:.08em}',
+    '.print-view,.case-card,.case-index-item{break-inside:avoid;page-break-inside:avoid}',
+    '.toolbar{position:sticky;top:0;background:white;border-bottom:1px solid #aaa;padding:10px 0;z-index:1}',
+    'button{font-size:16px;padding:10px 16px} button:disabled{opacity:.5}',
+    '@page{margin:12mm} @media print{body{margin:0;padding:0;max-width:none}.toolbar{display:none!important}.case-photo{max-height:170mm} }'
+  ].join('\n');
+  doc.head.appendChild(styleNode);
+  var toolbar=doc.createElement('div');toolbar.className='toolbar';
+  var button=doc.createElement('button');button.type='button';button.textContent='Print / Save PDF';button.disabled=true;
+  var status=doc.createElement('span');status.setAttribute('role','status');status.textContent=' Loading report images…';
+  toolbar.appendChild(button);toolbar.appendChild(status);doc.body.appendChild(toolbar);
+  var copy=doc.importNode(report,true);copy.hidden=false;
+  var originalFields=Array.from(report.querySelectorAll('input,select,textarea'));
+  Array.from(copy.querySelectorAll('input,select,textarea')).forEach(function(field,i){
+    var original=originalFields[i],value=original?(original.tagName==='SELECT'?(original.options[original.selectedIndex]||{}).text:original.value):'';
+    var valueNode=doc.createElement('span');valueNode.textContent=value||'Not entered';field.replaceWith(valueNode);
+  });
+  copy.querySelectorAll('button').forEach(function(b){b.remove()});
+  // Put each numbered image beside its own index in the printed document.
+  var imageGrid=Array.from(copy.querySelectorAll('.case-grid')).find(function(g){return g.querySelector('.case-photo')});
+  if(imageGrid){
+    var cards=Array.from(imageGrid.children),views=photoViews(active);
+    cards.forEach(function(card,i){
+      var view=views[i];if(!view)return;
+      card.className='print-view';
+      (view.blueprint.component_index||[]).forEach(function(item){
+        var line=doc.createElement('div');line.className='case-index-item';
+        line.textContent=String(item.number)+'. '+String(item.label)+' — '+String(item.context_guard||item.geometry_guard||'Visible component candidate; composition not assayed.');
+        card.appendChild(line);
+      });
+    });
+    var separateIndex=imageGrid.nextElementSibling;
+    if(separateIndex&&separateIndex.classList.contains('case-index'))separateIndex.remove();
+  }
+  doc.body.appendChild(copy);
+  var images=Array.from(copy.querySelectorAll('img'));
+  var sourceImages=Array.from(report.querySelectorAll('img'));
+  function readyImage(img,i){
+    return new Promise(function(resolve){
+      var done=false,timer;
+      function finish(ok){if(done)return;done=true;clearTimeout(timer);img.onload=null;img.onerror=null;resolve(ok)}
+      img.onload=function(){if(!img.naturalWidth){finish(false);return}if(img.decode)img.decode().then(function(){finish(true)},function(){finish(false)});else finish(true)};
+      img.onerror=function(){finish(false)};
+      timer=setTimeout(function(){finish(false)},20000);
+      var source=sourceImages[i];img.src=source?(source.currentSrc||source.src):img.src;
+      if(img.complete&&img.naturalWidth)img.onload();
+    });
+  }
+  Promise.all(images.map(readyImage)).then(function(results){
+    if(preview.closed)return;
+    if(results.some(function(ok){return !ok})){status.textContent=' An image could not load. Close this preview and reopen it to retry.';return}
+    button.disabled=false;status.textContent=' Report ready. Tap Print / Save PDF to open the device print dialog.';
+    button.onclick=function(){preview.focus();preview.print()};
+  });
+}
 window.addEventListener('boardSenseCaseReport',function(ev){if(ev.detail&&ev.detail.blocked){active=null;var b=E('boardCaseReport');if(b)b.hidden=true;return}if(ev.detail&&ev.detail.payload)render(ev.detail.payload)});
 window.addEventListener('boardSenseCaseReportReset',function(){active=null;var b=E('boardCaseReport');if(b)b.hidden=true});
 })();
+
 
