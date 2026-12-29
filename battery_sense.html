@@ -12,15 +12,16 @@ nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-
 @media(max-width:680px){table,tbody,tr,td{display:block}thead{display:none}tr{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0;background:#0b1913}td{border:0;padding:5px 0;overflow-wrap:anywhere}td:not(:first-child)::before{content:attr(data-label) ' · ';color:var(--muted);font-size:.8rem}td:first-child{border-bottom:1px solid var(--line);padding-bottom:8px}.tablewrap{overflow:visible}.toolbar button{flex:1 1 130px}}
 </style>
 <script defer src="battery_sense.js"></script>
+<script defer src="battery_sense_store.js"></script>
 </head>
 <body><main>
 <header class="hero">
 <p class="eyebrow">Scrap Radar Family · Battery Sense</p>
 <h1>Battery dashboard</h1>
 <p class="muted">Inventory visibility, chemistry evidence and safety review.</p>
-<span class="pill">SCR-2–4 · Safety correction preview</span>
+<span class="pill">SCR-2–6 · Device-local preview</span>
 <div class="toolbar" role="group" aria-label="Demonstration mode">
-<button id="blank" aria-pressed="true">Session only</button>
+<button id="blank" aria-pressed="true">Hide sample</button>
 <button id="sample" aria-pressed="false">Load synthetic sample</button>
 </div>
 <p id="mode" class="muted" style="margin-top:10px" aria-live="polite"></p>
@@ -62,7 +63,7 @@ nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-
 <fieldset><legend>Observed hazard flags</legend><label class="check"><input type="checkbox" name="hazard0"> Hot</label><label class="check"><input type="checkbox" name="hazard1"> Swollen</label><label class="check"><input type="checkbox" name="hazard2"> Leaking</label><label class="check"><input type="checkbox" name="hazard3"> Damaged</label><label class="check"><input type="checkbox" name="hazard4"> Punctured</label><label class="check"><input type="checkbox" name="hazard5"> Exposed terminals</label><label class="check"><input type="checkbox" name="hazard6"> Recalled</label><label class="check"><input type="checkbox" name="hazard7"> Hissing / venting</label><label class="check"><input type="checkbox" name="hazard8"> Smoke / fire / rapid heating</label><label class="check"><input type="checkbox" name="hazard9"> Mixed chemistry</label></fieldset>
 <label class="check"><input name="documented" type="checkbox"> Chemistry supported by recorded label or documentation</label>
 <label>Evidence notes<textarea name="evidence" maxlength="1000" rows="3" placeholder="Label or documentation reference, and observed condition"></textarea></label>
-<div class="toolbar"><button type="submit">Save lot to session</button><button type="button" id="cancelEdit">Clear form</button></div>
+<div class="toolbar"><button type="submit">Save lot to device</button><button type="button" id="cancelEdit">Clear form</button></div>
 <p id="intakeStatus" role="status" class="muted"></p>
 </form></section>
 <section class="panel" id="safetyReview"><h2>Safety review</h2>
@@ -75,8 +76,24 @@ nav a{display:inline-block;padding:7px 10px;border:1px solid var(--line);border-
 <div class="toolbar"><button type="submit">Verify qualified review</button></div><p id="reviewStatus" role="status"></p></form>
 <p style="margin-top:12px"><a href="https://www.epa.gov/recycle/used-lithium-ion-batteries" target="_blank" rel="noopener noreferrer">EPA battery recycling guidance</a></p>
 </section>
-<section class="panel"><h2>Next development steps</h2>
-<p class="muted">Pricing, saved inventory and export remain pending. Intake and safety are session-only previews. This preview uses only fictional records and does not contact a buyer.</p>
+<section class="panel"><h2>Saved inventory</h2>
+<p id="storageStatus" role="status" class="muted">Loading device-local storage.</p>
+<div class="toolbar"><button id="exportCsv" type="button">Export saved lots as CSV</button></div>
+<p class="muted">Only saved lots are exported. Samples are excluded. Browser site data can be cleared. CSV is a snapshot, not a restorable audit log. Avoid sensitive personal information.</p>
 </section>
+<section class="panel"><h2>Buyer quotes and planning rates</h2>
+<p class="muted">Enter total weight for the entire lot at intake. Rates may be positive, zero or negative. Costs are total USD for the lot. Safety holds block pricing. Buyer-reported terms remain unverified by this app.</p>
+<form id="quoteForm"><div class="formgrid">
+<label>Saved lot ID<input name="lotId" required maxlength="40"></label>
+<label>Rate type<select name="kind"><option value="planning">Planning estimate</option><option value="buyer-reported">Buyer-reported quote</option></select></label>
+<label>Rate in USD<input name="rate" type="number" step="any" min="-1000000" max="1000000" required></label>
+<label>Rate per<select name="unit"><option>lb</option><option>kg</option><option>g</option><option>oz</option><option value="item">Item</option></select></label>
+<label>Quote date<input name="date" type="date" required></label>
+<label>Source or buyer reference<input name="source" maxlength="200" required></label>
+<label>Total costs in USD<input name="cost" type="number" step="any" min="0" max="1000000000" required></label>
+</div><label class="check"><input name="confirmed" type="checkbox"> I checked the buyer-reported terms and units.</label>
+<div class="toolbar"><button type="submit">Record quote</button></div><p id="quoteStatus" role="status"></p></form></section>
+<section class="panel"><h2>Review limits</h2>
+<p class="muted">The local journal is not a tamper-resistant audit service. Trusted reviewer provisioning, authenticated approval and durable server-side audit storage remain required before release. No buyer is contacted by this preview.</p></section>
 <p class="foot">Scrap Radar Family · Synthetic fixture F1 · No release approval</p>
 </main></body></html>
