@@ -56,5 +56,20 @@ function edit(lots, changes) {
   assert.equal(b.safety(cleared),'Routine review');
   assert.equal(cleared.reviews.length,1);
   await assert.rejects(verify(cleared,record),/match/);
+  const early = {...base,date:'2024-01-01',condition:'Swollen'};
+  const initial = b.upsertLot([],early,null).lots;
+  const dated = b.upsertLot(initial,{...early,condition:'No issue reported'},'R01').lots[0];
+  async function signedAt(reviewedAt) {
+    const r = {...record,lotId:dated.id,revision:dated.revision,snapshot:b.reviewSnapshot(dated),reviewedAt};
+    const bytes = await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},pair.privateKey,new TextEncoder().encode(b.reviewPayload(r)));
+    return {...r,signature:Buffer.from(bytes).toString('base64')};
+  }
+  for (const invalid of ['2024-02-30T12:00:00Z','2023-02-29T12:00:00Z',
+    '2024-04-31T12:00:00Z','2024-13-01T12:00:00Z','2024-02-29T24:00:00Z']) {
+    const signed = await signedAt(invalid);
+    await assert.rejects(verify(dated,signed),/dated qualified-review evidence/);
+  }
+  assert.equal(b.safety(await verify(dated,await signedAt('2024-02-29T12:00:00Z'))),'Routine review');
+  assert.equal(b.safety(await verify(dated,await signedAt('2024-02-29T12:00:00.123Z'))),'Routine review');
   console.log('Battery Sense sticky holds, signed review and numeric regression tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
