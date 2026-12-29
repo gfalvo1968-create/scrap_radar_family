@@ -43,6 +43,18 @@
       return t;
     }, {lots:0,items:0,knownLb:0,missingMass:0,unknown:0,review:0});
   }
+  function breakdown(lots) {
+    const groups = new Map();
+    lots.forEach(function(l) {
+      const key = l.chemistry || 'Unknown';
+      const g = groups.get(key) || {chemistry:key,lots:0,items:0,knownLb:0,missingMass:0};
+      const weight = pounds(l.mass,l.unit);
+      g.lots++; g.items += l.count;
+      if (weight === null) g.missingMass++; else g.knownLb += weight;
+      groups.set(key,g);
+    });
+    return Array.from(groups.values()).sort(function(a,b) { return a.chemistry.localeCompare(b.chemistry); });
+  }
   function filter(lots, f) {
     return lots.filter(function(l) {
       return (!f.chemistry || l.chemistry === f.chemistry) &&
@@ -100,6 +112,14 @@
         const card = node('div',undefined,'metric');
         card.append(node('span',m[0]),node('strong',m[1])); by('metrics').append(card);
       });
+      by('breakdown').replaceChildren();
+      breakdown(all).forEach(function(g) {
+        const card = node('div',undefined,'metric');
+        card.append(node('span',g.chemistry),node('strong',g.items+' items'),
+          node('small',g.lots+' lots · '+g.knownLb.toFixed(2)+' lb known'+(g.missingMass ? ' · '+g.missingMass+' missing weight' : '')));
+        by('breakdown').append(card);
+      });
+      if (!all.length) by('breakdown').append(node('p','No chemistry records yet.','muted'));
       by('scope').textContent = 'Showing '+visible.length+' of '+all.length+' lots. Summary above covers all lots.';
       by('rows').replaceChildren();
       visible.forEach(function(l) {
@@ -120,7 +140,7 @@
         row.append(q); Array.from(row.children).forEach(function(cell,i) { cell.setAttribute('data-label',['Lot','Chemistry','Items','Weight','Safety','Quote'][i]); }); by('rows').append(row);
       });
       by('empty').hidden = visible.length !== 0;
-      by('empty').textContent = sample ? 'No lots match these filters.' : 'No inventory yet. Intake is planned for SCR-3. Load the synthetic sample to explore.';
+      by('empty').textContent = all.length ? 'No lots match these filters.' : 'No inventory yet. Load the synthetic sample to explore.';
       by('mode').textContent = sample ? 'Synthetic sample + session inventory' : 'Session inventory · sample hidden';
       by('sample').setAttribute('aria-pressed',String(sample));
       by('blank').setAttribute('aria-pressed',String(!sample));
@@ -171,5 +191,5 @@
     by('blank').addEventListener('click',function() { setMode(false); });
     render();
   }
-  return {validateLot:validateLot,upsertLot:upsertLot,fixture:fixture,pounds:pounds,chemistryOf:chemistryOf,safety:safety,quoteState:quoteState,totals:totals,filter:filter,mount:mount};
+  return {breakdown:breakdown,validateLot:validateLot,upsertLot:upsertLot,fixture:fixture,pounds:pounds,chemistryOf:chemistryOf,safety:safety,quoteState:quoteState,totals:totals,filter:filter,mount:mount};
 });
