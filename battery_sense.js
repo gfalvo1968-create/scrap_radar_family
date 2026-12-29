@@ -172,6 +172,16 @@
     let sample = false;
     let session = [];
     let editingId = null;
+    const store = typeof globalThis !== 'undefined' ? globalThis.BatterySenseStore : null;
+    let journal = {version:1,events:[]}, storage = null, busy = !!store, blocked = false;
+    async function commit(event) {
+      if (!store || busy || blocked) throw Error('Inventory storage is unavailable. Reload to retry.');
+      busy = true;
+      try {
+        const result = await store.append(journal,event,storage);
+        journal = result.data; session = result.lots;
+      } finally { busy = false; }
+    }
     function node(tag, text, cls) {
       const e = doc.createElement(tag);
       if (text !== undefined) e.textContent = text;
@@ -205,15 +215,19 @@
       visible.forEach(function(l) {
         const row = node('tr');
         const name = node('td'); const details = node('details'); details.append(node('summary',l.id+' · '+l.name),node('small',l.evidence+' · '+(l.mass === null ? 'Mass not recorded' : l.mass+' '+l.unit+' recorded'))); name.append(details);
+        if (store && store.materialFor(l)) name.append(node('small','Pricebook category: '+store.materialFor(l)));
         if (session.includes(l)) { const edit = node('button','Edit lot'); edit.type = 'button'; edit.addEventListener('click',function() { startEdit(l); }); name.append(edit); }
         row.append(name,node('td',l.chemistry),node('td',String(l.count)),
           node('td',pounds(l.mass,l.unit) === null ? 'Unknown' : pounds(l.mass,l.unit).toFixed(2)+' lb'));
         const status = node('td'); const s = safety(l);
         status.append(node('span',s,'badge '+(s === 'Routine review' ? 'ok' : 'hold')));
         status.append(node('small',l.condition+(l.hold ? ' · Recorded hold retained' : ''))); row.append(status);
-        const q = node('td'); const state = quoteState(l);
+        const q = node('td'); const state = store && l.quote && l.quote.kind ? store.quoteValue(l).state : quoteState(l);
         q.append(node('strong',state));
-        if (state === 'Planning rate') {
+        if (store && l.quote && l.quote.kind && store.quoteValue(l).net !== null) {
+          const v = store.quoteValue(l);
+          q.append(node('small',v.net.toFixed(2)+' USD net · '+l.quote.date+' · '+l.quote.source));
+        } else if (state === 'Planning rate') {
           const rate = l.quote.rate;
           q.append(node('small',(rate > 0 ? '+' : '')+'$'+rate.toFixed(2)+'/lb · '+l.quote.date));
         }
@@ -221,7 +235,7 @@
       });
       by('empty').hidden = visible.length !== 0;
       by('empty').textContent = all.length ? 'No lots match these filters.' : 'No inventory yet. Load the synthetic sample to explore.';
-      by('mode').textContent = sample ? 'Synthetic sample + session inventory' : 'Session inventory · sample hidden';
+      by('mode').textContent = sample ? 'Synthetic sample + device inventory' : 'Device inventory · sample hidden';
       by('sample').setAttribute('aria-pressed',String(sample));
       by('blank').setAttribute('aria-pressed',String(!sample));
       by('reviewCount').textContent = String(t.review);
@@ -261,7 +275,9 @@
         const original = session[index];
         const cleared = await verifyQualifiedReview(original,record);
         if (session[index] !== original) throw Error('Lot changed during review. Request a new signed review.');
-        session[index] = cleared;
+        if (store) await commit({type:'clearance',id:record.lotId,record:record});
+        else if (typeof window === 'undefined') session[index] = cleared;
+        else throw Error('Storage module unavailable.');
         by('reviewStatus').textContent = 'Verified qualified review recorded.';
         by('reviewRecord').value = ''; render();
       } catch (error) { by('reviewStatus').textContent = 'Hold retained. '+error.message; }
@@ -282,7 +298,7 @@
     function resetForm() {
       editingId = null; form.reset(); form.elements.id.readOnly = false;
     }
-    form.addEventListener('submit',function(event) {
+    form.addEventListener('submit',async function(event) {
       event.preventDefault();
       const v = function(k) { return form.elements[k].value.trim(); };
       const input = {id:v('id'),name:v('name'),count:v('count') === '' ? NaN : Number(v('count')),
@@ -290,13 +306,50 @@
         condition:v('condition'),application:v('application'),hazards:hazardNames.filter(function(h,i) { return form.elements['hazard'+i].checked; }),evidence:v('evidence'),date:v('date'),documented:form.elements.documented.checked};
       const result = upsertLot(session,input,editingId);
       if (result.errors.length) { by('intakeStatus').textContent = result.errors.join(' '); return; }
-      session = result.lots;
-      by('intakeStatus').textContent = editingId ? 'Lot updated in this session.' : 'Lot added to this session.';
+      if (store) {
+        try { await commit({type:'intake',input:input,editingId:editingId}); }
+        catch (error) { by('intakeStatus').textContent = error.message; return; }
+      } else {
+        if (typeof window !== 'undefined') { by('intakeStatus').textContent = 'Storage module unavailable.'; return; }
+        session = result.lots;
+      }
+      by('intakeStatus').textContent = editingId ? 'Lot updated.' : 'Lot added.';
       resetForm(); render();
     });
     by('cancelEdit').addEventListener('click',function() { resetForm(); by('intakeStatus').textContent = 'Form cleared.'; });
     by('sample').addEventListener('click',function() { setMode(true); });
     by('blank').addEventListener('click',function() { setMode(false); });
+    if (store) {
+      by('quoteForm').addEventListener('submit',async function(event) {
+        event.preventDefault();
+        const f = by('quoteForm').elements;
+        try {
+          const q = {kind:f.kind.value,rate:f.rate.value.trim() === '' ? NaN : Number(f.rate.value),unit:f.unit.value,
+            date:f.date.value,source:f.source.value,cost:f.cost.value.trim() === '' ? NaN : Number(f.cost.value),confirmed:f.confirmed.checked};
+          await commit({type:'quote',id:f.lotId.value.trim(),quote:q});
+          by('quoteStatus').textContent = 'Quote recorded.'; render();
+        } catch (error) { by('quoteStatus').textContent = error.message; }
+      });
+      by('exportCsv').addEventListener('click',function() {
+        const blob = new Blob([store.csv(session)],{type:'text/csv;charset=utf-8'});
+        const url = URL.createObjectURL(blob), link = doc.createElement('a');
+        link.href = url; link.download = 'battery-sense-inventory.csv'; link.click();
+        setTimeout(function() { URL.revokeObjectURL(url); },1000);
+      });
+      (async function() {
+        try {
+          storage = window.localStorage;
+          journal = store.read(storage);
+          session = await store.replay(journal);
+          by('storageStatus').textContent = 'Device-local inventory loaded. Keep a separate backup.';
+        } catch (error) {
+          blocked = true;
+          by('storageStatus').textContent = 'Storage blocked. Existing data was preserved. '+error.message;
+        } finally { busy = false; render(); }
+      })();
+    } else if (typeof window !== 'undefined') {
+      by('storageStatus').textContent = 'Storage module unavailable. Editing is blocked.';
+    }
     render();
   }
   return {rawSafety:rawSafety,reviewSnapshot:reviewSnapshot,reviewPayload:reviewPayload,createReviewVerifier:createReviewVerifier,verifyQualifiedReview:verifyQualifiedReview,hazardNames:hazardNames,breakdown:breakdown,validateLot:validateLot,upsertLot:upsertLot,fixture:fixture,pounds:pounds,chemistryOf:chemistryOf,safety:safety,quoteState:quoteState,totals:totals,filter:filter,mount:mount};

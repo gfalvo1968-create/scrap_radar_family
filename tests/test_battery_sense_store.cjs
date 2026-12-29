@@ -1,0 +1,60 @@
+'use strict';
+const assert = require('node:assert/strict');
+const B = require('../battery_sense.js');
+const S = require('../battery_sense_store.js');
+const input = {id:'T1',name:'Documented pack',count:2,mass:1,unit:'kg',chemistry:'Lithium-ion',documented:true,condition:'No issue reported',application:'Portable',hazards:[],evidence:'Synthetic label',date:'2026-12-29'};
+const q = {kind:'buyer-reported',rate:-0.5,unit:'kg',date:'2026-12-29',source:'Synthetic buyer',cost:2,confirmed:true};
+const mem = () => { const m = new Map(); return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,v)}; };
+(async function() {
+  const storage = mem();
+  let state = {data:S.read(storage),lots:[]};
+  const add = async e => { state = await S.append(state.data,e,storage); };
+  await add({type:'intake',input,editingId:null});
+  await add({type:'quote',id:'T1',quote:q});
+  assert.equal(S.quoteValue(state.lots[0]).net,-2.5);
+  assert.equal((await S.replay(S.read(storage)))[0].quote.rate,-0.5);
+  assert.equal(S.quoteValue({...state.lots[0],quote:{...q,rate:0,cost:0}}).net,0);
+  assert.equal(S.quoteValue({...state.lots[0],quote:{...q,rate:3,unit:'item',cost:1}}).net,5);
+  assert.equal(S.quoteValue({...state.lots[0],quote:{...q,rate:3,kind:'planning'}}).state,'Planning estimate');
+  for (const bad of [{rate:Infinity},{rate:NaN},{unit:'unknown'},{cost:-1},{date:'2026-02-30'},{source:''},{confirmed:false}]) {
+    assert.throws(()=>S.quote({...q,...bad}));
+  }
+  await add({type:'intake',input:{...input,condition:'Swollen'},editingId:'T1'});
+  assert.equal(state.lots[0].quote,null);
+  await add({type:'intake',input,editingId:'T1'});
+  assert.equal(B.safety(state.lots[0]),'Review');
+  await assert.rejects(()=>S.append(state.data,{type:'quote',id:'T1',quote:q},storage),/Safety hold/);
+  await assert.rejects(()=>S.append(state.data,{type:'clearance',id:'T1',record:{}},storage));
+  assert.equal(B.safety((await S.replay(S.read(storage)))[0]),'Review');
+  const emergency = {...input,condition:'Smoke / fire / rapid heating'};
+  await add({type:'intake',input:emergency,editingId:'T1'});
+  await add({type:'intake',input,editingId:'T1'});
+  assert.equal(B.safety((await S.replay(S.read(storage)))[0]),'Emergency');
+  await assert.rejects(()=>S.append({version:1,events:[]},{type:'intake',input,editingId:null},storage),/another tab/);
+  const broken = mem(); broken.setItem(S.KEY,'{broken');
+  assert.throws(()=>S.read(broken)); assert.equal(broken.getItem(S.KEY),'{broken');
+  await assert.rejects(()=>S.replay({version:2,events:[]}));
+  await assert.rejects(()=>S.replay({version:1,events:[{type:'unexpected'}]}));
+  const failing = {getItem:()=>null,setItem:()=>{throw Error('Quota exceeded');}};
+  await assert.rejects(()=>S.append({version:1,events:[]},{type:'intake',input,editingId:null},failing),/Quota/);
+  assert.equal(S.csvCell(' =SUM(A1)'),'"\' =SUM(A1)"');
+  assert.equal(S.csvCell('-formula'),'"\'-formula"');
+  assert.equal(S.csvCell(-2.5),'-2.5');
+  assert.ok(S.csv([{...state.lots[0],name:'=1+1'}]).includes('"\'=1+1"'));
+  assert.equal(S.quoteValue(state.lots[0]).net,null);
+  assert.equal(S.materialFor({chemistry:'Unknown'}),null);
+  assert.equal(S.materialFor({chemistry:'Lithium-ion'}),'lithium_battery');
+  const pair = await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const verify = B.createReviewVerifier({test:await crypto.subtle.exportKey('jwk',pair.publicKey)});
+  const held = state.lots[0];
+  const record = {version:1,keyId:'test',lotId:held.id,revision:held.revision,snapshot:B.reviewSnapshot(held),
+    reviewer:'Synthetic reviewer',qualification:'Synthetic credential',reviewedAt:new Date().toISOString(),
+    reason:'Synthetic disposition',evidence:'Synthetic record',disposition:'clear'};
+  record.signature = Buffer.from(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},pair.privateKey,new TextEncoder().encode(B.reviewPayload(record)))).toString('base64');
+  await assert.rejects(()=>S.append(state.data,{type:'clearance',id:'T1',record},storage),/authority/);
+  const cleared = await S.append(state.data,{type:'clearance',id:'T1',record},storage,verify);
+  assert.equal(B.safety(cleared.lots[0]),'Routine review');
+  assert.equal((await S.replay(S.read(storage),verify))[0].reviews.length,1);
+  await assert.rejects(()=>S.replay(S.read(storage)),/authority/);
+  console.log('Battery Sense journal, safety replay, quote and CSV checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

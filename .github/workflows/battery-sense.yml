@@ -2,10 +2,10 @@ name: Battery Sense checks
 on:
   push:
     branches:
-      - 'feature/battery-sense-intake-safety-v2-20261229'
+      - 'feature/battery-sense-persistence-pricing-20261229'
   pull_request:
     paths:
-      - 'battery_sense.*'
+      - 'battery_sense*'
       - 'tests/test_battery_sense*.cjs'
       - '.github/workflows/battery-sense.yml'
 jobs:
@@ -19,6 +19,7 @@ jobs:
       - name: Check dashboard and intake
         run: |
           node --check battery_sense.js
+          node --check battery_sense_store.js
           for test_file in tests/test_battery_sense*.cjs; do
             node "$test_file"
           done
