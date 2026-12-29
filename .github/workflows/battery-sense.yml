@@ -1,5 +1,8 @@
 name: Battery Sense checks
 on:
+  push:
+    branches:
+      - 'feature/battery-sense-intake-safety-v2-20261229'
   pull_request:
     paths:
       - 'battery_sense.*'
