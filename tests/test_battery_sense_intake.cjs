@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const b = require('../battery_sense.js');
-const input = {id:'B001',name:'Laptop pack',count:2,mass:1,unit:'kg',chemistry:'Unknown',documented:false,condition:'No issue reported',evidence:'',date:'2026-12-29'};
+const input = {id:'B001',name:'Laptop pack',count:2,mass:1,unit:'kg',chemistry:'Unknown',documented:false,condition:'No issue reported',application:'Portable',hazards:[],evidence:'',date:'2026-12-29'};
 const first = b.upsertLot([],input,null);
 assert.deepEqual(first.errors,[]);
 assert.equal(first.lots[0].chemistry,'Unknown');
