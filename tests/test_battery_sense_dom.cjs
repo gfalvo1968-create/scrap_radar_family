@@ -17,7 +17,7 @@ const ids = Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
 const elements = Object.fromEntries(ids.map(id=>[id,new Element(id)]));
 const doc = {getElementById(id) { assert.ok(elements[id], 'Missing '+id); return elements[id]; },createElement(tag){return new Element(tag);}};
 if (elements.intakeForm) {
-  const fields = ['id','name','count','mass','unit','chemistry','condition','evidence','date','documented'];
+  const fields = ['id','name','count','mass','unit','chemistry','condition','evidence','date','documented','application',...Array.from({length:10},(_,i)=>'hazard'+i)];
   elements.intakeForm.elements = Object.fromEntries(fields.map(k=>[k,{value:'',checked:false}]));
   elements.intakeForm.reset = function() { fields.forEach(k=>{this.elements[k].value='';this.elements[k].checked=false;}); };
 }
@@ -34,7 +34,7 @@ assert.equal(elements.rows.children.length,6);
 if (elements.intakeForm) {
   const f=elements.intakeForm.elements;
   Object.assign(f.id,{value:'TEST01'}); f.name.value='Generic pack'; f.count.value='2';
-  f.mass.value='1'; f.unit.value='lb'; f.chemistry.value='Unknown'; f.condition.value='Swollen'; f.date.value='2026-12-29';
+  f.application.value='Portable'; f.mass.value='1'; f.unit.value='lb'; f.chemistry.value='Unknown'; f.condition.value='Swollen'; f.date.value='2026-12-29';
   elements.intakeForm.fire('submit');
   assert.equal(elements.rows.children.length,7);
   assert.equal(elements.queue.children.length,4);
