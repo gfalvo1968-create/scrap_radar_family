@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const source=fs.readFileSync(path.resolve(__dirname,'../../board_case_report.js'),'utf8');
+const instrumented=source.replace("window.addEventListener('boardSenseCaseReport',", "window.testPhotoViews=photoViews;window.addEventListener('boardSenseCaseReport',");
+const context={window:{addEventListener(){}},document:{},console};
+vm.runInNewContext(instrumented,context);
+const views=Array.from({length:6},(_,i)=>({view_number:i+1,board_blueprint:{available:true,image_url:'/view/'+i}}));
+assert.equal(context.window.testPhotoViews({views}).length,6);
+assert.equal(context.window.testPhotoViews({views:[{board_blueprint:{available:false}}]}).length,0);
+assert.equal(context.window.testPhotoViews({combined:{board_blueprint:{available:true,image_url:'/fallback'}}}).length,1);
+assert.ok(!source.includes('body *{visibility:hidden!important}'));
+assert.ok(source.includes("E('case-print').onclick=openPrintPreview"));
+console.log('PASS: six views, unavailable views, fallback, isolated print handler');
