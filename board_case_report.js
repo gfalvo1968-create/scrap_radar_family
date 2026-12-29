@@ -91,6 +91,7 @@ function openPrintPreview(){
     var separateIndex=imageGrid.nextElementSibling;
     if(separateIndex&&separateIndex.classList.contains('case-index'))separateIndex.remove();
   }
+  copy.querySelectorAll('[data-photo-inspection-print]').forEach(function(section){section.hidden=false});
   doc.body.appendChild(copy);
   var images=Array.from(copy.querySelectorAll('img'));
   var sourceImages=Array.from(report.querySelectorAll('img'));
