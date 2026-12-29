@@ -72,6 +72,13 @@
     return JSON.stringify([r.version,r.keyId,r.lotId,r.revision,r.snapshot,r.reviewer,
       r.qualification,r.reviewedAt,r.reason,r.evidence,r.disposition]);
   }
+  function validReviewTimestamp(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false;
+    const ms = Date.parse(value);
+    if (!Number.isFinite(ms)) return false;
+    const canonical = value.includes('.') ? value : value.slice(0,-1)+'.000Z';
+    return new Date(ms).toISOString() === canonical;
+  }
   function createReviewVerifier(keys) {
     return async function(lot, record) {
       if (!lot.hold || rawSafety(lot) !== 'Routine review' || !record || record.version !== 1 ||
@@ -79,8 +86,7 @@
           record.snapshot !== reviewSnapshot(lot)) throw Error('Review does not match the current lot or active conditions.');
       const fields = ['keyId','reviewer','qualification','reviewedAt','reason','evidence','signature'];
       if (fields.some(function(k) { return typeof record[k] !== 'string' || !record[k].trim() || record[k].length > 4000; }) ||
-          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(record.reviewedAt) ||
-          !Number.isFinite(Date.parse(record.reviewedAt)) || Date.parse(record.reviewedAt) > Date.now() ||
+          !validReviewTimestamp(record.reviewedAt) || Date.parse(record.reviewedAt) > Date.now() ||
           (lot.hold.events || []).some(function(e) { return e.date && Date.parse(e.date) > Date.parse(record.reviewedAt); }))
         throw Error('Complete dated qualified-review evidence is required.');
       if (!Object.prototype.hasOwnProperty.call(keys,record.keyId)) throw Error('No trusted qualified-review authority is configured for this key.');
