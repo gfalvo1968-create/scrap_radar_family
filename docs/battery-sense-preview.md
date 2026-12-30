@@ -24,3 +24,7 @@ Pricebook identifiers are shown for documented lead-acid, lithium-ion and NiMH c
 - Export CSV and check the saved rows and formula-like text in a spreadsheet.
 - Check storage failure and stale-tab behavior where supported.
 - Record device, OS, browser, commit, results and screenshots in SCR-7. Qualified clearance remains blocked until a trusted authority is available.
+
+## Draft review service
+
+The separate [review service](battery-review-service.md) adds authenticated intake, independent reviewer authorization, MFA and persistent audit storage. The device-local preview remains separate and cannot clear holds. No automatic inventory migration or production deployment is included.
