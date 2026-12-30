@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery Sense review</title><link rel="stylesheet" href="/console.css"><script src="/console.js" defer></script></head>
+<body><main>
+<h1>Battery Sense review</h1>
+<p>Authenticated inventory and qualified review. Use synthetic lots for acceptance testing.</p>
+<p id="status" role="status" aria-live="polite"></p>
+<form id="login"><h2>Sign in</h2><label>Email <input name="email" type="email" autocomplete="username" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>
+<section id="workspace" hidden>
+<button id="logout" type="button">Sign out</button>
+<label>Workspace <select id="owners"></select></label><button id="refresh" type="button">Refresh</button>
+<form id="mfa" hidden><h2>Verify sign-in</h2><label>Authenticator <select name="factor"></select></label><label>Six-digit code <input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label><button>Verify</button></form>
+<h2>Lots</h2><div id="lots"></div>
+<form id="intake"><h2>Owner intake</h2>
+<label>Lot ID <input name="id" maxlength="40" required></label>
+<label>Battery type <input name="name" maxlength="100" required></label>
+<label>Count <input name="count" type="number" min="1" max="1000000" required></label>
+<label>Weight <input name="mass" type="number" min="0.000001" step="any"></label>
+<label>Unit <select name="unit"><option>lb</option><option>kg</option><option>g</option><option>oz</option></select></label>
+<label>Chemistry <select name="chemistry"><option>Unknown</option><option>Lead-acid</option><option>Lithium-ion</option><option>NiMH</option><option>Alkaline</option><option>Primary lithium</option><option>NiCd</option><option>Zinc-carbon</option><option>Other documented</option><option>Mixed</option></select></label>
+<label><input name="documented" type="checkbox"> Chemistry documented</label>
+<label>Application <select name="application"><option>Unknown</option><option>Portable</option><option>Automotive / UPS</option><option>Embedded</option><option>Industrial</option><option>EV / ESS high voltage</option><option>Other</option></select></label>
+<label>Condition <select name="condition"><option>Unknown</option><option>No issue reported</option><option>Hot</option><option>Swollen</option><option>Leaking</option><option>Damaged</option><option>Smoke / fire / rapid heating</option></select></label>
+<fieldset id="hazards"><legend>Hazard flags</legend></fieldset>
+<label>Evidence notes <textarea name="evidence" maxlength="1000"></textarea></label>
+<label>Observation date <input name="date" type="date" required></label>
+<button>Save intake</button><button id="reset" type="button">New lot</button></form>
+<form id="review" hidden><h2>Qualified clearance</h2><p id="reviewLot"></p><pre id="reviewEvidence"></pre>
+<label>Reason <textarea name="reason" maxlength="2000" required></textarea></label>
+<label>Evidence reference <textarea name="evidence" maxlength="2000" required></textarea></label>
+<button>Record clearance</button></form>
+</section>
+<p>Active smoke, fire, hissing or rapid heating needs emergency response. Move away and call emergency services from safety.</p>
+</main></body></html>
