@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'feature/battery-sense-persistence-pricing-20261229'
+      - 'feature/battery-review-service-20261230'
   pull_request:
     paths:
       - 'battery_sense*'
