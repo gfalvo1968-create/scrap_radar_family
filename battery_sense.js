@@ -102,7 +102,11 @@
   const verifyQualifiedReview = createReviewVerifier(trustedReviewKeys);
   function quoteState(lot) {
     if (safety(lot) !== 'Routine review') return 'Safety hold';
-    return lot.quote && typeof lot.quote.rate === 'number' && Number.isFinite(lot.quote.rate) && lot.quote.date ? 'Planning rate' : 'Unpriced';
+    const q = lot.quote;
+    if (!q || typeof q.rate !== 'number' || !Number.isFinite(q.rate) || !q.date) return 'Unpriced';
+    if (q.kind && q.unit !== 'item' && pounds(lot.mass,lot.unit) === null) return 'Weight needed';
+    if (q.kind === 'buyer-reported') return 'Buyer quote (user-reported)';
+    return 'Planning estimate';
   }
   function totals(lots) {
     return lots.reduce(function(t, l) {
@@ -227,7 +231,7 @@
         if (store && l.quote && l.quote.kind && store.quoteValue(l).net !== null) {
           const v = store.quoteValue(l);
           q.append(node('small',v.net.toFixed(2)+' USD net · '+l.quote.date+' · '+l.quote.source));
-        } else if (state === 'Planning rate') {
+        } else if (state === 'Planning estimate' && !l.quote.kind) {
           const rate = l.quote.rate;
           q.append(node('small',(rate > 0 ? '+' : '')+'$'+rate.toFixed(2)+'/lb · '+l.quote.date));
         }
