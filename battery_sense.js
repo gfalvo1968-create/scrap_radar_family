@@ -52,7 +52,21 @@
   }
   function carryHold(lot, previous) {
     const current = rawSafety(lot);
-    const old = previous && (previous.hold || (rawSafety(previous) !== 'Routine review' ? {level:rawSafety(previous),events:[observation(previous,rawSafety(previous))]} : null));
+    const changedAfterReview = previous && !previous.hold && (previous.reviews || []).length &&
+      materialSnapshot(previous) !== materialSnapshot(lot);
+    let reopened = null;
+    if (changedAfterReview) {
+      // Preserve the original hold severity and observations after a material edit.
+      let priorHold = null;
+      try {
+        const snapshot = JSON.parse(previous.reviews[previous.reviews.length - 1].snapshot);
+        priorHold = snapshot[snapshot.length - 1];
+      } catch (_) { /* Missing review evidence still requires review. */ }
+      reopened = {level:priorHold && priorHold.level === 'Emergency' ? 'Emergency' : 'Review',
+        events:(priorHold && Array.isArray(priorHold.events) ? priorHold.events.slice() : [])
+          .concat([{...observation(lot,'Review'),reason:'Material change after clearance'}])};
+    }
+    const old = previous && (previous.hold || reopened || (rawSafety(previous) !== 'Routine review' ? {level:rawSafety(previous),events:[observation(previous,rawSafety(previous))]} : null));
     const level = (old && old.level === 'Emergency') || current === 'Emergency' ? 'Emergency' :
       old || current === 'Review' ? 'Review' : null;
     const events = old ? old.events.slice() : [];
@@ -64,6 +78,10 @@
   // A production authority must provision trusted qualified-review signing keys.
   // Empty by design. No browser input can supply a trusted key.
   const trustedReviewKeys = Object.freeze({});
+  function materialSnapshot(lot) {
+    return JSON.stringify([lot.id,lot.name,lot.count,lot.mass,lot.unit,lot.chemistry,
+      lot.condition,lot.application,lot.hazards || [],lot.evidence,lot.date]);
+  }
   function reviewSnapshot(lot) {
     return JSON.stringify([lot.id,lot.revision,lot.name,lot.count,lot.mass,lot.unit,lot.chemistry,
       lot.condition,lot.application,lot.hazards || [],lot.evidence,lot.date,lot.hold]);
