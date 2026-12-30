@@ -12,12 +12,12 @@ assert.deepEqual(b.fixture.filter(l=>b.safety(l)!=='Routine review').map(l=>l.id
 assert.equal(b.chemistryOf('Lithium-ion',false),'Unknown');
 assert.equal(b.chemistryOf('generic battery pack',true),'Unknown');
 assert.equal(b.chemistryOf('Lithium-ion',true),'Lithium-ion');
-assert.equal(b.quoteState(b.fixture[1]),'Planning rate');
+assert.equal(b.quoteState(b.fixture[1]),'Planning estimate');
 assert.equal(b.fixture[1].quote.rate,0);
 assert.equal(b.quoteState(b.fixture[4]),'Unpriced');
 assert.equal(b.quoteState({...b.fixture[2],quote:{rate:100,date:'2026-12-29'}}),'Safety hold');
 assert.equal(b.safety({...b.fixture[0],condition:'Smoke / fire / rapid heating'}),'Emergency');
-assert.equal(b.quoteState({...b.fixture[0],quote:{rate:-0.25,date:'2026-12-29'}}),'Planning rate');
+assert.equal(b.quoteState({...b.fixture[0],quote:{rate:-0.25,date:'2026-12-29'}}),'Planning estimate');
 assert.equal(b.pounds(null,'lb'),null);
 assert.equal(b.pounds(-1,'lb'),null);
 assert.equal(b.pounds(1,'unknown'),null);
