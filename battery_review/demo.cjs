@@ -20,6 +20,7 @@ function renderDemo() {
     totals.review+' need review · '+totals.missingMass+' missing weight</p></section>'+
     '<section><h2>Chemistry breakdown</h2><ul>'+groups+'</ul></section>'+
     '<section><h2>Sample lots and safety status</h2>'+rows+'</section>'+
+    '<p><a class="demo-link" href="/reference">Battery types, recycling locations and safety guide</a></p>'+
     '<p>Sign in to access your own inventory. Qualified clearance requires a separately authorized reviewer and multifactor verification.</p>'+
     '<a class="demo-link" href="/">Go to sign in</a></main></body></html>';
 }
