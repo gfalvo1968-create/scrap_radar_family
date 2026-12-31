@@ -3,6 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const {openStore,uuid} = require('./store.cjs');
+const {renderDemo} = require('./demo.cjs');
 
 function createServer({store,auth,origin}) {
   const expectedOrigin = new URL(origin).origin;
@@ -34,6 +35,8 @@ function createServer({store,auth,origin}) {
   const server=http.createServer(async (req,res) => {
     try {
       const url=new URL(req.url,expectedOrigin);
+      if (req.method==='GET' && url.pathname==='/demo')
+        return respond(res,200,renderDemo(),'text/html; charset=utf-8');
       if (req.method==='GET' && files[url.pathname]) {
         const [file,type]=files[url.pathname];
         return respond(res,200,fs.readFileSync(path.join(__dirname,file)),type);
