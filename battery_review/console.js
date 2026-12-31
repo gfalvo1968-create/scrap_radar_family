@@ -1,5 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
+$('subscribe').onclick=()=>{
+  const details=$('subscriptionDetails');
+  details.hidden=!details.hidden;
+  $('subscribe').setAttribute('aria-expanded',String(!details.hidden));
+};
 let token='',actor='',selected=null,editingRevision=0,aal='';
 const hazards=['Hot','Swollen','Leaking','Damaged','Punctured','Exposed terminals','Recalled','Hissing / venting','Smoke / fire / rapid heating','Mixed chemistry'];
 for (const h of hazards) {
