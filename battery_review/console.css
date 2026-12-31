@@ -8,3 +8,7 @@
 .radar-center{position:absolute;left:50%;top:50%;width:6px;height:6px;transform:translate(-50%,-50%);background:#a7f3c1;border-radius:50%;box-shadow:0 0 8px #00ff99}
 @keyframes opening-sweep{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.radar-sweep{animation:none}}
+.membership{border:1px solid #436554;border-radius:12px;padding:16px;margin:14px 0}
+.membership h2{margin:0 0 8px;font-size:1.2rem}
+.membership button{background:#00ff99;color:#092418;font-weight:700;margin:0}
+#subscriptionDetails{margin-top:12px}
