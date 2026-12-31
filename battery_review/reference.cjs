@@ -50,6 +50,18 @@ function renderReference(){
  '<li><a href="https://bladennc.govoffice3.com/?SEC=CFB9A971-5D15-46D3-B5A3-8D036B06D8EC">Bladen County solid waste directory</a> · Bladenboro collection site listed at 46 Webb Faulk Rd. Battery acceptance is unconfirmed. Contact the county first.</li>'+
  '<li><a href="https://www.epa.gov/recycle/used-household-batteries">EPA used household batteries</a> · Guidance by battery type.</li></ul>'+
  '<p>North Carolina bans landfill disposal of lithium-ion batteries effective December 1, 2026. <a href="https://www.deq.nc.gov/north-carolina-landfill-disposal-bans">State guidance</a></p></section>'+
+ '<section><h2>Recycling by state</h2><p>Choose a state to see official guidance. Confirm acceptance and fees before traveling.</p>'+
+ '<nav aria-label="State recycling guidance"><a class="demo-link" href="#nc">North Carolina</a> · <a class="demo-link" href="#pa">Pennsylvania</a> · <a class="demo-link" href="#ca">California</a></nav>'+
+ '<article id="nc"><h3>North Carolina</h3><p>Rechargeable lithium-ion batteries are banned from landfill disposal. Check local government collection options or a participating battery retailer.</p>'+
+ '<p><a href="https://www.deq.nc.gov/batteries">NC DEQ battery guidance</a> · <a href="https://www.deq.nc.gov/north-carolina-landfill-disposal-bans">Disposal bans</a></p>'+
+ warn('Confirm the site accepts the specific chemistry and condition.')+'</article>'+
+ '<article id="pa"><h3>Pennsylvania</h3><p>Use the county recycling coordinator for local collection events and drop-off options. Household hazardous waste events may accept some batteries. Call ahead about chemistry and fees.</p>'+
+ '<p>PA DEP recycling hotline <a href="tel:8003464242">800-346-4242</a>.</p>'+
+ '<p><a href="https://www.pa.gov/agencies/dep/programs-and-services/waste-programs/recycling-in-pennsylvania/public-recycling-resources/county-recycling-coordinators">County recycling coordinators</a> · <a href="https://www.pa.gov/agencies/dep/programs-and-services/waste-programs/recycling-in-pennsylvania/public-recycling-resources/household-battery-recycling">PA DEP battery guidance</a></p>'+
+ warn('Household sites may refuse commercial loads or damaged batteries.')+'</article>'+
+ '<article id="ca"><h3>California</h3><p>California prohibits batteries in household trash and ordinary recycling bins. Use an authorized battery collection or household hazardous waste program. Automotive lead-acid batteries have separate rules.</p>'+
+ '<p><a href="https://dtsc.ca.gov/universalwaste/universal-waste-for-residents-batteries/">DTSC battery guidance</a> · <a href="https://calrecycle.ca.gov/Recycle/">CalRecycle local recycling map</a> · <a href="https://calrecycle.ca.gov/homehazwaste/">Household hazardous waste</a></p>'+
+ warn('Business waste and large or damaged packs require confirmation with an authorized facility.')+'</article></section>'+
  '<section><h2>Battery types and valuable materials</h2><p>Common and specialist chemistries are listed below. This is not an exhaustive list. Check the label and manufacturer documentation. No recovery yield or buyer price is assumed.</p>'+cards+'</section>'+
  '<section><h2>What is inside a battery</h2><ul>'+
  '<li><b>Positive and negative electrodes</b> store and release energy. Their chemistry determines which materials may be recoverable.</li>'+
