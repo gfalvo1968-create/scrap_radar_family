@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery Sense review</title><link rel="stylesheet" href="/console.css"><script src="/console.js" defer></script></head>
+<body><main>
+<header class="radar-heading">
+  <div class="opening-radar" aria-hidden="true"><span class="radar-sweep"></span><span class="radar-center"></span></div>
+  <div><p class="brand">Scrap Radar Family</p><h1>Battery Sense review</h1></div>
+</header>
+<section class="membership" aria-labelledby="publicAccess">
+<h2 id="publicAccess">Free battery disposal help</h2>
+<p><strong>Free · No account or subscription needed.</strong> Find recycling options by ZIP code, read safety guidance and check disposal resources.</p>
+<p><a class="demo-link" href="/find">Find free disposal guidance by ZIP code</a></p>
+<p>Some collection sites charge for accepting batteries. Call first to confirm any fees and accepted types.</p>
+</section>
+<p>Professional inventory and qualified review require sign-in. Use synthetic lots for acceptance testing.</p>
+<section class="severe" aria-labelledby="disposalWarning">
+<h2 id="disposalWarning">⚠ Battery disposal and fire warning</h2>
+<p><strong>Do not dump batteries or put lithium-ion batteries in household trash or curbside recycling.</strong> Crushing, damage or short circuits can trigger thermal runaway, intense fire and hazardous smoke in trucks, recycling facilities or landfills.</p>
+<p>Improper disposal can contaminate soil and water and waste recoverable materials. Disposal laws and penalties vary by location and battery type. Violations may lead to enforcement and fines.</p>
+<details><summary>North Carolina law and penalty information</summary>
+<p>North Carolina banned landfill disposal of lithium-ion batteries effective December 1, 2026. The law prohibits knowing disposal. Penalties depend on the violation and enforcement decision. Under G.S. 130A-22(a), administrative penalties for applicable nonhazardous waste violations may reach $15,000 per day. This is a statutory maximum, not an automatic charge when a battery is found.</p>
+<p><a href="https://www.deq.nc.gov/north-carolina-landfill-disposal-bans">NC DEQ disposal bans</a> · <a href="https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_130A/GS_130A-22.html">NC administrative penalties</a></p>
+</details>
+<p><strong>Find a safe destination.</strong> Contact an approved battery recycler or local household hazardous waste program. Confirm battery type and condition before transporting. For smoke, fire, hissing or rapid heating, move away and call emergency services from safety.</p>
+<p><a class="demo-link" href="/find">Find recycling by ZIP code</a> · <a href="https://www.epa.gov/recycle/used-lithium-ion-batteries">EPA battery safety guidance</a></p>
+</section>
+<section class="membership" aria-labelledby="membershipTitle">
+<h2 id="membershipTitle">Professional Battery Sense membership</h2>
+<p>Solo · $14.95 USD per month for professional tools. Free disposal guidance remains available without subscribing.</p>
+<p><a class="demo-link" href="/professional">Professional sorting, storage and recovery guide</a></p>
+<button id="subscribe" type="button" aria-expanded="false" aria-controls="subscriptionDetails">Subscribe</button>
+<div id="subscriptionDetails" hidden>
+<p>Battery Sense Solo is planned at $14.95 per month. Family is planned to include Battery Sense at $44.95 per month.</p>
+<p role="status">PayPal sandbox checkout is not connected to this staging screen yet. No payment will be taken.</p>
+</div>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+<p><a class="demo-link" href="/demo">Explore sample workspace</a> · No sign-in required for sample data</p>
+<p><a class="demo-link" href="/reference">Battery types, recycling locations and safety guide</a></p>
+<p><a class="demo-link" href="/find">Find battery recycling by ZIP code</a></p>
+<p><a class="demo-link" href="/market">Battery Disposal Marketplace</a></p>
+<form id="login"><h2>Sign in</h2><label>Email <input name="email" type="email" autocomplete="username" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>
+<section id="workspace" hidden>
+<button id="logout" type="button">Sign out</button>
+<label>Workspace <select id="owners"></select></label><button id="refresh" type="button">Refresh</button>
+<form id="mfa" hidden><h2>Verify sign-in</h2><label>Authenticator <select name="factor"></select></label><label>Six-digit code <input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label><button>Verify</button></form>
+<h2>Lots</h2><div id="lots"></div>
+<form id="intake"><h2>Owner intake</h2>
+<label>Lot ID <input name="id" maxlength="40" required></label>
+<label>Battery type <input name="name" maxlength="100" required></label>
+<label>Count <input name="count" type="number" min="1" max="1000000" required></label>
+<label>Weight <input name="mass" type="number" min="0.000001" step="any"></label>
+<label>Unit <select name="unit"><option>lb</option><option>kg</option><option>g</option><option>oz</option></select></label>
+<label>Chemistry <select name="chemistry"><option>Unknown</option><option>Lead-acid</option><option>Lithium-ion</option><option>NiMH</option><option>Alkaline</option><option>Primary lithium</option><option>NiCd</option><option>Zinc-carbon</option><option>Other documented</option><option>Mixed</option></select></label>
+<label><input name="documented" type="checkbox"> Chemistry documented</label>
+<label>Application <select name="application"><option>Unknown</option><option>Portable</option><option>Automotive / UPS</option><option>Embedded</option><option>Industrial</option><option>EV / ESS high voltage</option><option>Other</option></select></label>
+<label>Condition <select name="condition"><option>Unknown</option><option>No issue reported</option><option>Hot</option><option>Swollen</option><option>Leaking</option><option>Damaged</option><option>Smoke / fire / rapid heating</option></select></label>
+<fieldset id="hazards"><legend>Hazard flags</legend></fieldset>
+<label>Evidence notes <textarea name="evidence" maxlength="1000"></textarea></label>
+<label>Observation date <input name="date" type="date" required></label>
+<button>Save intake</button><button id="reset" type="button">New lot</button></form>
+<form id="review" hidden><h2>Qualified clearance</h2><p id="reviewLot"></p><pre id="reviewEvidence"></pre>
+<label>Reason <textarea name="reason" maxlength="2000" required></textarea></label>
+<label>Evidence reference <textarea name="evidence" maxlength="2000" required></textarea></label>
+<button>Record clearance</button></form>
+</section>
+<p>Active smoke, fire, hissing or rapid heating needs emergency response. Move away and call emergency services from safety.</p>
+</main></body></html>

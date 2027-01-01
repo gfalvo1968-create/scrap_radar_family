@@ -52,7 +52,21 @@
   }
   function carryHold(lot, previous) {
     const current = rawSafety(lot);
-    const old = previous && (previous.hold || (rawSafety(previous) !== 'Routine review' ? {level:rawSafety(previous),events:[observation(previous,rawSafety(previous))]} : null));
+    const changedAfterReview = previous && !previous.hold && (previous.reviews || []).length &&
+      materialSnapshot(previous) !== materialSnapshot(lot);
+    let reopened = null;
+    if (changedAfterReview) {
+      // Preserve the original hold severity and observations after a material edit.
+      let priorHold = null;
+      try {
+        const snapshot = JSON.parse(previous.reviews[previous.reviews.length - 1].snapshot);
+        priorHold = snapshot[snapshot.length - 1];
+      } catch (_) { /* Missing review evidence still requires review. */ }
+      reopened = {level:priorHold && priorHold.level === 'Emergency' ? 'Emergency' : 'Review',
+        events:(priorHold && Array.isArray(priorHold.events) ? priorHold.events.slice() : [])
+          .concat([{...observation(lot,'Review'),reason:'Material change after clearance'}])};
+    }
+    const old = previous && (previous.hold || reopened || (rawSafety(previous) !== 'Routine review' ? {level:rawSafety(previous),events:[observation(previous,rawSafety(previous))]} : null));
     const level = (old && old.level === 'Emergency') || current === 'Emergency' ? 'Emergency' :
       old || current === 'Review' ? 'Review' : null;
     const events = old ? old.events.slice() : [];
@@ -64,6 +78,10 @@
   // A production authority must provision trusted qualified-review signing keys.
   // Empty by design. No browser input can supply a trusted key.
   const trustedReviewKeys = Object.freeze({});
+  function materialSnapshot(lot) {
+    return JSON.stringify([lot.id,lot.name,lot.count,lot.mass,lot.unit,lot.chemistry,
+      lot.condition,lot.application,lot.hazards || [],lot.evidence,lot.date]);
+  }
   function reviewSnapshot(lot) {
     return JSON.stringify([lot.id,lot.revision,lot.name,lot.count,lot.mass,lot.unit,lot.chemistry,
       lot.condition,lot.application,lot.hazards || [],lot.evidence,lot.date,lot.hold]);
@@ -102,7 +120,11 @@
   const verifyQualifiedReview = createReviewVerifier(trustedReviewKeys);
   function quoteState(lot) {
     if (safety(lot) !== 'Routine review') return 'Safety hold';
-    return lot.quote && typeof lot.quote.rate === 'number' && Number.isFinite(lot.quote.rate) && lot.quote.date ? 'Planning rate' : 'Unpriced';
+    const q = lot.quote;
+    if (!q || typeof q.rate !== 'number' || !Number.isFinite(q.rate) || !q.date) return 'Unpriced';
+    if (q.kind && q.unit !== 'item' && pounds(lot.mass,lot.unit) === null) return 'Weight needed';
+    if (q.kind === 'buyer-reported') return 'Buyer quote (user-reported)';
+    return 'Planning estimate';
   }
   function totals(lots) {
     return lots.reduce(function(t, l) {
@@ -227,7 +249,7 @@
         if (store && l.quote && l.quote.kind && store.quoteValue(l).net !== null) {
           const v = store.quoteValue(l);
           q.append(node('small',v.net.toFixed(2)+' USD net · '+l.quote.date+' · '+l.quote.source));
-        } else if (state === 'Planning rate') {
+        } else if (state === 'Planning estimate' && !l.quote.kind) {
           const rate = l.quote.rate;
           q.append(node('small',(rate > 0 ? '+' : '')+'$'+rate.toFixed(2)+'/lb · '+l.quote.date));
         }

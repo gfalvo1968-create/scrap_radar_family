@@ -1,0 +1,16 @@
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#101916;color:#e6f5eb;margin:0}main{max-width:850px;margin:auto;padding:20px}h1,h2{color:#a7f3c1}form,article,fieldset{border:1px solid #436554;border-radius:12px;padding:16px;margin:14px 0}label{display:block;margin:10px 0}input:not([type=checkbox]),select,textarea{display:block;width:100%;padding:10px;background:#182720;color:inherit;border:1px solid #688575;border-radius:6px;font:inherit}button{padding:10px 16px;margin:4px;border:1px solid #81b996;border-radius:8px;background:#203d2c;color:#fff;font:inherit;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #f4d86e}#status{color:#ffdf85;min-height:1.4em}article p{overflow-wrap:anywhere}[hidden]{display:none!important}
+
+.radar-heading{display:flex;align-items:center;gap:clamp(16px,4vw,32px);padding:18px 0}
+.radar-heading h1{margin:0;line-height:1.15;font-size:clamp(1.65rem,5vw,2.7rem)}
+.radar-heading .brand{margin:0 0 5px;color:#7debb0;font-size:.8rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.opening-radar{position:relative;flex:0 0 clamp(72px,18vw,120px);aspect-ratio:1;border:2px solid #00ff99;border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle at center,transparent 0 23%,#22734e 24% 25%,transparent 26% 48%),linear-gradient(90deg,transparent 49%,#22734e 50%,transparent 51%),linear-gradient(transparent 49%,#22734e 50%,transparent 51%),#081c13;box-shadow:0 0 20px #00ff9955}
+.radar-sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg at center,#00ff9977,transparent 75deg,transparent 360deg);animation:opening-sweep 4s linear infinite;pointer-events:none}
+.radar-center{position:absolute;left:50%;top:50%;width:6px;height:6px;transform:translate(-50%,-50%);background:#a7f3c1;border-radius:50%;box-shadow:0 0 8px #00ff99}
+@keyframes opening-sweep{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.radar-sweep{animation:none}}
+.membership{border:1px solid #436554;border-radius:12px;padding:16px;margin:14px 0}
+.membership h2{margin:0 0 8px;font-size:1.2rem}
+.membership button{background:#00ff99;color:#092418;font-weight:700;margin:0}
+#subscriptionDetails{margin-top:12px}
+.demo-link{color:#9cf7c2;font-weight:700;text-underline-offset:3px}
+.severe{border:2px solid #ff6b68;background:#351b1c;color:#ffe1dc;padding:12px;border-radius:8px;line-height:1.5}.severe strong{color:#ff8d86}.ref-card{border:1px solid #436554;border-radius:10px;padding:12px;margin:8px 0}.ref-card summary{cursor:pointer;color:#a7f3c1;font-weight:700}.ref-card p{overflow-wrap:anywhere}a{color:#9cf7c2}
