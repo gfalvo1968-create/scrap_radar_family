@@ -34,6 +34,7 @@ function renderFinder(params){
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
  '<title>Battery recycling ZIP finder</title><link rel="stylesheet" href="/console.css"></head><body><main>'+
  '<a class="demo-link" href="/reference">Back to recycling guide</a><h1>Battery recycling ZIP finder</h1>'+
+ '<p><strong>Free public access · No sign-in or subscription required.</strong></p>'+
  '<p>Search by five-digit ZIP code anywhere in the US. Include leading zeros. A ZIP can be entered even if no nearby collection site is listed.</p>'+
  '<form method="get" action="/find"><label>US ZIP code <input name="zip" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" value="'+esc(zip)+'" required></label>'+
  '<label>Battery type <select name="type">'+options+'</select></label><button>Find recycling options</button></form>'+
