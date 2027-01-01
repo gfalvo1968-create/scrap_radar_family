@@ -2,6 +2,50 @@
 (function(){
 var caseFiles=[];
 var caseRunPending=false;
+
+/* Staging only. Keep the receipt before sending; never automatically retry an
+   ambiguous request. The server binds any paused case to the original photos. */
+var receiptStorageKey='boardSenseStagingReceiptV1';
+function receiptEnabled(){
+  return window.location.hostname==='scrap-radar-family-phase7c-git-0f2c5c-gfalvo1968-1124s-projects.vercel.app';
+}
+function readReceiptState(){
+  try{return JSON.parse(window.sessionStorage.getItem(receiptStorageKey)||'null')}
+  catch(_){throw new Error('Staging receipt storage is unavailable. No case was sent.')}
+}
+function writeReceiptState(state){
+  try{if(state)window.sessionStorage.setItem(receiptStorageKey,JSON.stringify(state));
+      else window.sessionStorage.removeItem(receiptStorageKey)}
+  catch(_){throw new Error('Staging receipt storage is unavailable.')}
+}
+function beginCaseReceipt(fd,itemKind){
+  if(!receiptEnabled()||itemKind!=='auto')return null;
+  var state=readReceiptState();
+  if(state&&state.phase!=='paused')throw new Error('A previous staging request has an unconfirmed result. Do not resubmit; preserve this tab for review.');
+  if(!state){
+    if(!window.crypto||!window.crypto.getRandomValues)throw new Error('Secure receipt generation is unavailable. No case was sent.');
+    var bytes=new Uint8Array(32);window.crypto.getRandomValues(bytes);
+    var receipt=Array.from(bytes,function(b){return b.toString(16).padStart(2,'0')}).join('');
+    state={receipt:receipt,phase:'pending'};
+  }else{
+    if(!/^[0-9a-f]{64}$/.test(state.receipt)||!state.caseId)throw new Error('Invalid saved staging case. No case was sent.');
+    fd.append('case_id',state.caseId);state.phase='pending';
+  }
+  writeReceiptState(state);
+  return {'x-board-sense-recovery-receipt':state.receipt};
+}
+function settleCaseReceipt(payload,ok){
+  if(!receiptEnabled())return;
+  var state=readReceiptState();if(!state||state.phase!=='pending')return;
+  if(payload&&payload.allowance_consumed===false&&payload.case_id){
+    state.phase='paused';state.caseId=payload.case_id;writeReceiptState(state);
+  }else if(payload&&payload.allowance_consumed===false){
+    writeReceiptState(null);
+  }else if(ok&&payload&&payload.status==='success'&&payload.allowance_consumed===true){
+    writeReceiptState(null);
+  }
+}
+
 function verifiedPhotoCount(payload, submittedCount){
   var count=payload&&payload.photo_count;
   if(!Number.isInteger(count)||count!==submittedCount||!Array.isArray(payload.views)||payload.views.length!==count||!payload.combined||typeof payload.combined!=='object'){
@@ -283,9 +327,11 @@ async function run(){
     if(sell!=null&&sell>0)addField(fd,'current_sell_whole_value',sell);
     if(recovered!=null&&recovered>0)addField(fd,'full_recovery_value',recovered);
     if(minutes!=null&&minutes>=0)addField(fd,'full_minutes',minutes);
-    var r=await fetch(API+'/analyze-case',{method:'POST',body:fd});
+    var receiptHeaders=beginCaseReceipt(fd,itemKind);
+    var r=await fetch(API+'/analyze-case',{method:'POST',body:fd,headers:receiptHeaders||undefined});
     var p;
     try{p=await r.json()}catch(_){p=null}
+    if(receiptHeaders&&p&&p.allowance_consumed===false)settleCaseReceipt(p,r.ok);
     if(!r.ok)throw new Error(caseUploadError(r.status,p));
     if(!p||typeof p!=='object')throw new Error('The server returned an unreadable result. No board report was accepted.');
     if(p.status==='error'||p.status==='limit_reached'||p.status==='temporarily_unavailable')throw new Error(caseUploadError(r.status,p));
@@ -318,6 +364,7 @@ async function run(){
       var mr=d.multi_board_material_report||{};
       E('uploadStatus').textContent=identityBlocked?(identityBlockKind(idg)==='multiple'?(mr.status==='SEPARATE_REPORTS_READY'?'Case split: '+safe(mr.board_count)+' separate board reports ready. No identities or values were combined.':'Case stopped: evidence of separate boards in a frame or across views. Review the flagged photos.'):'Case paused: same-board identity is uncertain. Confirm it above if every photo is the same physical board, then analyze again.'):(idg.status==='OPERATOR_CONFIRMED_SAME_BOARD'?'User-confirmed same board. Analysis complete with limited identity confidence.':'Board identity checked. Three-answer board case complete.');
     }
+    if(receiptHeaders&&p.status==='success'&&p.mode==='same_board_multi_photo')writeReceiptState(null);
   }catch(e){
     try{localStorage.removeItem(HANDOFF_KEY);window.dispatchEvent(new CustomEvent('boardSenseObjectGateBlocked',{detail:{reason:'case_analysis_failed'}}))}catch(_){}
     if(E('predictionBox'))E('predictionBox').textContent='No verified combined report: '+e.message;
