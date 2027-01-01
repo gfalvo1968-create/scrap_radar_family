@@ -7,11 +7,14 @@ const {renderDemo} = require('./demo.cjs');
 const {renderReference} = require('./reference.cjs');
 const {renderFinder} = require('./finder.cjs');
 const {openMarket} = require('./market.cjs');
+const {lessons} = require('./pro-guide.cjs');
 
-function createServer({store,auth,origin,market=null}) {
+function createServer({store,auth,origin,market=null,proAccounts=[]}) {
   const expectedOrigin = new URL(origin).origin;
   const attempts = new Map();
   const files = {'/':['console.html','text/html; charset=utf-8'],
+    '/professional':['professional.html','text/html; charset=utf-8'],
+    '/professional.js':['professional.js','text/javascript; charset=utf-8'],
     '/market':['market.html','text/html; charset=utf-8'],
     '/market.js':['market.js','text/javascript; charset=utf-8'],
     '/console.js':['console.js','text/javascript; charset=utf-8'],
@@ -74,6 +77,10 @@ function createServer({store,auth,origin,market=null}) {
       const identity=await auth.user(match[1]);
       const actor=identity.id;
       if (!uuid(actor)) error(401,'Invalid session.');
+      if (req.method==='GET' && url.pathname==='/api/professional/guide') {
+        if (!proAccounts.includes(actor)) error(403,'Professional access has not been granted. Free safety guidance remains available.');
+        return respond(res,200,{lessons});
+      }
       if (url.pathname.startsWith('/api/market/')) {
         if (!market) error(503,'Marketplace unavailable.');
         if (req.method==='GET' && url.pathname==='/api/market/mine') return respond(res,200,{listings:market.mine(actor)});
@@ -153,6 +160,7 @@ if (require.main===module) {
   const auth=supabaseAuth(process.env.SUPABASE_URL,process.env.SUPABASE_ANON_KEY);
   const store=openStore(dbPath);
   const market=openMarket(dbPath+'.market.sqlite');
-  createServer({store,auth,origin,market}).listen(Number(process.env.PORT || 8080),'0.0.0.0');
+  const proAccounts=(process.env.BATTERY_PRO_ACCOUNTS || '').split(',').map(s=>s.trim().toLowerCase()).filter(uuid);
+  createServer({store,auth,origin,market,proAccounts}).listen(Number(process.env.PORT || 8080),'0.0.0.0');
 }
 module.exports={createServer,supabaseAuth};
