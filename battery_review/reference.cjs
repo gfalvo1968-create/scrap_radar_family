@@ -44,7 +44,7 @@ function renderReference(){
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Battery recycling guide</title><link rel="stylesheet" href="/console.css"></head><body><main>'+
  '<a class="demo-link" href="/">Back to Battery Sense</a><h1>Battery recycling guide</h1>'+
  warn('Batteries can cause fire, toxic exposure and electric shock even when apparently dead. Do not open cells or packs for material recovery.')+
- '<section><h2>Find a recycling destination</h2><ul>'+
+ '<section><h2>Find a recycling destination</h2><p><a class="demo-link" href="/find">Search by US ZIP code and battery type</a></p><ul>'+
  '<li><a href="https://locations.call2recycle.org/">The Battery Network collection locator</a> · Check accepted types. Damaged batteries need special arrangements.</li>'+
  '<li><a href="https://www.deq.nc.gov/batteries">North Carolina DEQ battery guidance</a> · Local government and retailer options.</li>'+
  '<li><a href="https://bladennc.govoffice3.com/?SEC=CFB9A971-5D15-46D3-B5A3-8D036B06D8EC">Bladen County solid waste directory</a> · Bladenboro collection site listed at 46 Webb Faulk Rd. Battery acceptance is unconfirmed. Contact the county first.</li>'+
