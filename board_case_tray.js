@@ -34,6 +34,10 @@ function beginCaseReceipt(fd,itemKind){
   writeReceiptState(state);
   return {'x-board-sense-recovery-receipt':state.receipt};
 }
+function clearPausedCaseReceipt(){
+  if(!receiptEnabled())return;
+  var state=readReceiptState();if(state&&state.phase==='paused')writeReceiptState(null);
+}
 function settleCaseReceipt(payload,ok){
   if(!receiptEnabled())return;
   var state=readReceiptState();if(!state||state.phase!=='pending')return;
@@ -392,6 +396,7 @@ function clearMissionState(){
 }
 function reset(){
   if(caseRunPending){E('uploadStatus').textContent='Wait for this analysis to finish before starting a new case.';return}
+  try{clearPausedCaseReceipt()}catch(_){}
   caseFiles=[];['casePhoto','casePhotos'].forEach(function(id){var i=E(id);if(i)i.value=''});tray();
   if(E('sameBoardConfirmation'))E('sameBoardConfirmation').checked=false;
   if(E('caseItemKind'))E('caseItemKind').value='auto';
