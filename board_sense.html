@@ -46,7 +46,7 @@
 </div>
 
 <script>
-var API='https://boardsense.scrapradarfamily.com';
+var API=location.hostname==='scrap-radar-family-phase7c-git-0f2c5c-gfalvo1968-1124s-projects.vercel.app'?'https://boardsensestaging-staging.up.railway.app':'https://boardsense.scrapradarfamily.com';
 var currentLabs=[];
 var scanState={phase:'A',sideA:null,sideB:null};
 function el(id){return document.getElementById(id)}
