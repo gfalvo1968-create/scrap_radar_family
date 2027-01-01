@@ -5,6 +5,7 @@ const path = require('node:path');
 const {openStore,uuid} = require('./store.cjs');
 const {renderDemo} = require('./demo.cjs');
 const {renderReference} = require('./reference.cjs');
+const {renderFinder} = require('./finder.cjs');
 
 function createServer({store,auth,origin}) {
   const expectedOrigin = new URL(origin).origin;
@@ -36,6 +37,8 @@ function createServer({store,auth,origin}) {
   const server=http.createServer(async (req,res) => {
     try {
       const url=new URL(req.url,expectedOrigin);
+      if (req.method==='GET' && url.pathname==='/find')
+        return respond(res,200,renderFinder(url.searchParams),'text/html; charset=utf-8');
       if (req.method==='GET' && url.pathname==='/reference')
         return respond(res,200,renderReference(),'text/html; charset=utf-8');
       if (req.method==='GET' && url.pathname==='/demo')
