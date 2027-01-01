@@ -6,11 +6,14 @@ const {openStore,uuid} = require('./store.cjs');
 const {renderDemo} = require('./demo.cjs');
 const {renderReference} = require('./reference.cjs');
 const {renderFinder} = require('./finder.cjs');
+const {openMarket} = require('./market.cjs');
 
-function createServer({store,auth,origin}) {
+function createServer({store,auth,origin,market=null}) {
   const expectedOrigin = new URL(origin).origin;
   const attempts = new Map();
   const files = {'/':['console.html','text/html; charset=utf-8'],
+    '/market':['market.html','text/html; charset=utf-8'],
+    '/market.js':['market.js','text/javascript; charset=utf-8'],
     '/console.js':['console.js','text/javascript; charset=utf-8'],
     '/console.css':['console.css','text/css; charset=utf-8']};
   const error = (status,message) => { throw Object.assign(Error(message),{status}); };
@@ -47,6 +50,10 @@ function createServer({store,auth,origin}) {
         const [file,type]=files[url.pathname];
         return respond(res,200,fs.readFileSync(path.join(__dirname,file)),type);
       }
+      if (req.method==='GET' && url.pathname==='/api/market/public') {
+        if (!market) error(503,'Marketplace unavailable.');
+        return respond(res,200,{listings:market.publicList(url.searchParams.get('zip'))});
+      }
       if (!url.pathname.startsWith('/api/')) error(404,'Not found.');
       if (req.method==='POST' && req.headers.origin !== expectedOrigin) error(403,'Origin denied.');
       if (req.method==='POST' && url.pathname==='/api/login') {
@@ -67,6 +74,15 @@ function createServer({store,auth,origin}) {
       const identity=await auth.user(match[1]);
       const actor=identity.id;
       if (!uuid(actor)) error(401,'Invalid session.');
+      if (url.pathname.startsWith('/api/market/')) {
+        if (!market) error(503,'Marketplace unavailable.');
+        if (req.method==='GET' && url.pathname==='/api/market/mine') return respond(res,200,{listings:market.mine(actor)});
+        if (req.method==='POST' && url.pathname==='/api/market/save') {
+          const d=await body(req);
+          return respond(res,200,{listing:market.save(actor,d.id,d.revision,d.input)});
+        }
+        error(404,'Not found.');
+      }
       if (req.method==='POST' && url.pathname==='/api/mfa') {
         const d=await body(req);
         if (!uuid(d.factorId) || typeof d.code!=='string' || !/^\d{6}$/.test(d.code) || !(identity.factors || []).includes(d.factorId)) error(400,'Verified TOTP factor and six-digit code required.');
@@ -136,6 +152,7 @@ if (require.main===module) {
     throw Error('Configure an absolute persistent database path and HTTPS public origin.');
   const auth=supabaseAuth(process.env.SUPABASE_URL,process.env.SUPABASE_ANON_KEY);
   const store=openStore(dbPath);
-  createServer({store,auth,origin}).listen(Number(process.env.PORT || 8080),'0.0.0.0');
+  const market=openMarket(dbPath+'.market.sqlite');
+  createServer({store,auth,origin,market}).listen(Number(process.env.PORT || 8080),'0.0.0.0');
 }
 module.exports={createServer,supabaseAuth};
