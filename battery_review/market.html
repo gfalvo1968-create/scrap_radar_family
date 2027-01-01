@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Battery Disposal Marketplace</title><link rel="stylesheet" href="/console.css"><script src="/market.js" defer></script></head><body><main>
+<a class="demo-link" href="/">Back to Battery Sense</a>
+<h1>Battery Disposal Marketplace</h1>
+<p class="severe"><strong>⚠ SEVERE WARNING</strong> Never transport a damaged battery without specialist guidance. For smoke, fire, hissing or rapid heating, move away and call emergency services from safety.</p>
+<p>Staging preview. No payments or bookings are processed here.</p>
+<section><h2>Find a provider</h2><form id="search"><label>US ZIP code <input name="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required></label><button>Search approved listings</button></form><div id="results" aria-live="polite"></div>
+<p><a href="/find">Search the external recycling directory</a> for additional options.</p></section>
+<section><h2>List your service</h2><p>Providers can propose a disposal fee. The preview marketplace fee is $1 per approved listing, paid by the provider. No fee is collected in staging.</p>
+<form id="marketLogin"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in to submit</button></form>
+<div id="provider" hidden><button id="signout" type="button">Sign out</button><h3>My submissions</h3><div id="mine"></div>
+<form id="listing"><label>Public business name <input name="business" maxlength="100" required></label>
+<label>Public business contact email <input name="contact" type="email" maxlength="254" required></label>
+<label>Service ZIP code <input name="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required></label>
+<fieldset id="types"><legend>Accepted battery types</legend></fieldset>
+<label>Condition <select name="condition"><option>Intact only</option><option>Specialist review required</option></select></label>
+<label>Disposal charge ($) <input name="fee" type="number" min="0" max="10000" step=".01" required></label>
+<label>Charge per <select name="unit"><option value="item">Battery</option><option value="lb">Pound</option></select></label>
+<p id="feePreview">Marketplace fee preview · $1.00 per approved listing. No payment due in staging.</p>
+<label><input name="consent" type="checkbox" required> I consent to displaying this business contact publicly after approval.</label>
+<button>Submit for review</button><button id="newListing" type="button">New listing</button></form></div>
+<p id="marketStatus" role="status" aria-live="polite"></p>
+<p><a href="https://www.epa.gov/electronics-batteries-management/how-guide-overview-best-practices-small-format-battery-collection">EPA collection-site guidance</a> · Operators must verify applicable state and local requirements and downstream recycling arrangements before approval.</p></section>
+</main></body></html>
