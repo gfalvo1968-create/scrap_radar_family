@@ -8,7 +8,9 @@
     if(typeof target!=='string')return false;
     try{
       var url=new URL(target,'https://gfalvo1968-create.github.io');
-      return url.protocol==='https:'&&url.hostname==='boardsense.scrapradarfamily.com'&&
+      var reviewHost='scrap-radar-family-phase7c-git-0f2c5c-gfalvo1968-1124s-projects.vercel.app';
+      var approvedHost=url.hostname==='boardsense.scrapradarfamily.com'||(window.location.hostname===reviewHost&&url.hostname==='boardsensestaging-staging.up.railway.app');
+      return url.protocol==='https:'&&approvedHost&&
         !url.port&&['/analyze','/analyze-case','/analyze-pair','/analyze-spike-pair'].indexOf(url.pathname)!==-1;
     }catch(_){return false}
   }
