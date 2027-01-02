@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const {webcrypto}=require('node:crypto');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../board_case_tray.js'),'utf8');
 const helper=source.slice(source.indexOf('var receiptStorageKey='),source.indexOf('function verifiedPhotoCount('));
-function setup(host='scrap-radar-family-phase7c-git-0f2c5c-gfalvo1968-1124s-projects.vercel.app'){
+function setup(host='scrap-radar-family-phase7c-test-29bgveb1p.vercel.app'){
   const storage=new Map();
   const window={location:{hostname:host},crypto:webcrypto,sessionStorage:{
     getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)
@@ -51,4 +51,14 @@ test('starting a new board clears paused cases but preserves uncertain requests'
   c.clearPausedCaseReceipt();assert.equal(storage.size,1);
   c.settleCaseReceipt({allowance_consumed:false,case_id:'case-123'},true);
   c.clearPausedCaseReceipt();assert.equal(storage.size,0);
+});
+
+test('old and current Vercel previews both retain staging receipts',()=>{
+  for(const host of ['scrap-radar-family-phase7c-git-0f2c5c-gfalvo1968-1124s-projects.vercel.app','scrap-radar-family-phase7c-test-29bgveb1p.vercel.app']){
+    const {context:c,storage}=setup(host);
+    const first=c.beginCaseReceipt({append(){}},'auto');
+    c.settleCaseReceipt({allowance_consumed:false,case_id:'case-123'},true);
+    assert.equal(c.beginCaseReceipt({append(){}},'auto')['x-board-sense-recovery-receipt'],first['x-board-sense-recovery-receipt']);
+    assert.equal(storage.size,1);
+  }
 });
