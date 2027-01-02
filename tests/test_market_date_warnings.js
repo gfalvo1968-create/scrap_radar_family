@@ -99,6 +99,7 @@ function payload({ date, stale, status }) {
   async function boardMarket(feed) {
     const box = { innerHTML: "" };
     const context = {
+      location: { hostname: "boardsense.scrapradarfamily.com" },
       document: { getElementById: () => box, addEventListener() {} },
       fetch: async () => ({ ok: true, json: async () => feed }),
       Date, Number, JSON, console
