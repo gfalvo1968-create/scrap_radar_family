@@ -1,0 +1,25 @@
+name: Battery Sense public guide
+on:
+  pull_request:
+    paths:
+      - 'battery_public/**'
+      - 'tests/test_public_battery.cjs'
+      - '.github/workflows/battery-public.yml'
+  push:
+    branches:
+      - 'feature/battery-public-readonly-20270101'
+    paths:
+      - 'battery_public/**'
+      - 'tests/test_public_battery.cjs'
+      - '.github/workflows/battery-public.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/test_public_battery.cjs
