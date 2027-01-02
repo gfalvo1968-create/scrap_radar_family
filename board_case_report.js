@@ -58,10 +58,11 @@ function openPrintPreview(){
     '.case-grid,.case-index{display:block} .case-number{font-weight:bold;margin-right:5px}',
     '.case-photo{display:block;width:auto;max-width:100%;max-height:170mm;object-fit:contain;margin:8px auto}',
     '.case-head{border-bottom:1px solid #888;padding-bottom:10px} .case-kicker{font-weight:bold;letter-spacing:.08em}',
-    '.print-view,.case-card,.case-index-item{break-inside:avoid;page-break-inside:avoid}',
+    '.case-card,.case-index-item,.print-photo-figure{break-inside:avoid;page-break-inside:avoid}',
+    '.print-photo-figure{margin:0} .print-photo-figure figcaption{font-weight:bold;break-after:avoid;page-break-after:avoid}',
     '.toolbar{position:sticky;top:0;background:white;border-bottom:1px solid #aaa;padding:10px 0;z-index:1}',
     'button{font-size:16px;padding:10px 16px} button:disabled{opacity:.5}',
-    '@page{margin:12mm} @media print{body{margin:0;padding:0;max-width:none}.toolbar{display:none!important}.case-photo{max-height:170mm} }'
+    '@page{margin:12mm} @media print{body{margin:0;padding:0;max-width:none}.toolbar{display:none!important}.case-photo{max-height:120mm}.print-view{display:block;break-before:page;page-break-before:always;break-inside:auto;page-break-inside:auto;border:0;padding:0}.case-grid,.case-index{display:block}h2,h3{break-after:avoid;page-break-after:avoid}}'
   ].join('\n');
   doc.head.appendChild(styleNode);
   var toolbar=doc.createElement('div');toolbar.className='toolbar';
@@ -82,6 +83,14 @@ function openPrintPreview(){
     cards.forEach(function(card,i){
       var view=views[i];if(!view)return;
       card.className='print-view';
+      var photo=card.querySelector('.case-photo'),heading=card.querySelector('b');
+      if(photo&&heading){
+        var figure=doc.createElement('figure'),caption=doc.createElement('figcaption');
+        figure.className='print-photo-figure';
+        caption.textContent=heading.textContent;
+        figure.appendChild(caption);figure.appendChild(photo);
+        card.replaceChildren(figure);
+      }
       (view.blueprint.component_index||[]).forEach(function(item){
         var line=doc.createElement('div');line.className='case-index-item';
         line.textContent=String(item.number)+'. '+String(item.label)+' — '+String(item.context_guard||item.geometry_guard||'Visible component candidate; composition not assayed.');
