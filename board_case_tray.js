@@ -7,7 +7,7 @@ var caseRunPending=false;
    ambiguous request. The server binds any paused case to the original photos. */
 var receiptStorageKey='boardSenseStagingReceiptV1';
 function receiptEnabled(){
-  return window.location.hostname==='scrap-radar-family-phase7c-git-0f2c5c-gfalvo1968-1124s-projects.vercel.app';
+  return window.location.hostname.endsWith('.vercel.app');
 }
 function readReceiptState(){
   try{return JSON.parse(window.sessionStorage.getItem(receiptStorageKey)||'null')}
