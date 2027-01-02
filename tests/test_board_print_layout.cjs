@@ -22,6 +22,7 @@ test('print rules keep figures and notes together and allow long views to flow',
   assert.match(report, /@media print\{[^\n]*\.print-view\{[^\n]*break-inside:auto/);
 });
 test('wrapper refreshes the print script', () => {
-  assert.match(wrapper, /board_case_report\.js\?v=10/);
+  assert.match(wrapper, /board_case_report\.js\?v=11/);
   assert.match(wrapper, /board_sense\.html\?v=case40/);
 });
+
