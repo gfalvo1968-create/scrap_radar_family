@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const {point,metals}=require(path.join(root,'board_photo_inspection.js'));
+assert.deepEqual(point(0,1),{x:0,y:1});
+assert.deepEqual(point(.25,.75),{x:.25,y:.75});
+for(const [x,y] of [[-1,0],[0,2],[NaN,0],[Infinity,0],['0',0]])assert.equal(point(x,y),null);
+assert.ok(metals.some(m=>m.startsWith('Au')));
+assert.ok(metals.some(m=>m.startsWith('Ag')));
+const tray=fs.readFileSync(path.join(root,'board_case_tray.js'),'utf8');
+const report=fs.readFileSync(path.join(root,'board_case_report.js'),'utf8');
+const wrapper=fs.readFileSync(path.join(root,'board_sense_case.html'),'utf8');
+assert.ok(tray.includes('localFiles:submittedFiles'));
+assert.ok(report.includes("section.hidden=false"));
+assert.ok(wrapper.includes('board_photo_inspection.js?v=1'));
+console.log('Photo inspection checks passed');

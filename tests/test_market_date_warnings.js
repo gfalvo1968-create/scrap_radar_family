@@ -96,17 +96,23 @@ function payload({ date, stale, status }) {
 
   // The Board Sense screen shares the market bridge and must also warn on stale prices.
   const boardScript = fs.readFileSync("board_sense.html", "utf8").split("<script>")[1].split("</script>")[0];
-  async function boardMarket(feed) {
+  async function boardMarket(feed, hostname = 'boardsense.scrapradarfamily.com') {
+    let requested;
     const box = { innerHTML: "" };
     const context = {
+      location: { hostname },
       document: { getElementById: () => box, addEventListener() {} },
-      fetch: async () => ({ ok: true, json: async () => feed }),
+      fetch: async url => { requested = url; return { ok: true, json: async () => feed }; },
       Date, Number, JSON, console
     };
     vm.createContext(context);
     vm.runInContext(boardScript, context);
     await context.loadMarket();
+    assert.ok(requested.startsWith(hostname.endsWith('.vercel.app') ? 'https://boardsensestaging-staging.up.railway.app/' : 'https://boardsense.scrapradarfamily.com/'), 'Board API must match the environment');
     return box.innerHTML;
+  }
+  for (const hostname of ['scrap-radar-family-phase7c-git-0f2c5c-gfalvo1968-1124s-projects.vercel.app','scrap-radar-family-phase7c-test-bvbulbeq5.vercel.app']) {
+    await boardMarket(payload({ date: '2026-09-21', stale: false, status: 'live' }), hostname);
   }
   const oldBoardFeed = payload({ date: "2026-09-18", stale: true, status: "stale" });
   oldBoardFeed.metals.copper.intelligence = { trend: "RISING", signal: "FAVORABLE SELL WINDOW" };
