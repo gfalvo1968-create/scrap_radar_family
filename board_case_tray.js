@@ -132,6 +132,30 @@ function renderComponentBreakdown(d,p){
     };
   });
 }
+// Guidance refers only to numbered regions already returned by the detector.
+function inspectionHint(item){
+  var label=String(item&&item.label||'').toLowerCase();
+  if(/gold finger|plated contact/.test(label))return 'Inspect the contact face for plating. Color alone cannot confirm gold.';
+  if(/connector|slot|socket/.test(label))return 'Inspect the contact surfaces if visible. Plating and metal content are unverified.';
+  if(/ic \/ logic|logic package|ic-like|processor/.test(label))return 'Read the package markings. Some ICs contain bond wires, but their metal and quantity cannot be confirmed from a photo.';
+  return '';
+}
+function inspectionGuideHTML(blueprint,label){
+  var items=blueprint&&Array.isArray(blueprint.component_index)?blueprint.component_index:[];
+  var rows=items.map(function(item){var hint=inspectionHint(item);return hint&&Number.isInteger(item.number)&&item.number>0?'<li><b>'+safe(label)+' · marker '+safe(item.number)+' — '+safe(item.label)+'</b><br>'+safe(hint)+'</li>':''}).filter(Boolean);
+  return '<div class="decision-box"><b>Where to look for possible gold</b>'+(rows.length?'<ul>'+rows.join('')+'</ul>':'<p>No supported numbered contact or IC regions are available in this view. Inspect clear connector contact faces and IC markings with a magnifier.</p>')+'<small>These are inspection locations. A photo cannot verify gold content or recoverable quantity.</small></div>';
+}
+window.BoardSenseGuide={hint:inspectionHint,html:inspectionGuideHTML};
+function separateViewInspectionHTML(p){
+  if(!p||!Array.isArray(p.views))return '';
+  var cards=p.views.map(function(v,i){
+    if(!v||!pcbGate(v).confirmed)return '';
+    var bp=v.board_blueprint||{},label='Photo '+(v.view_number||i+1);
+    var image=bp.available&&typeof bp.image_url==='string'&&bp.image_url.startsWith('/')&&!bp.image_url.startsWith('//')?'<img alt="Numbered inspection map" style="width:100%;max-width:650px;height:auto" src="'+safe(API+bp.image_url)+'">':'';
+    return '<div class="decision-box"><h4>'+safe(label)+' — separate view</h4><b>Possible identity</b> '+safe(v.board_type||'Unresolved')+'<br><b>Visual grade</b> '+safe(v.grade||'Unresolved')+'<br><b>Pay Dirt inspection</b> '+safe(v.grade==='MANUAL REVIEW'||v.grade==='UNRESOLVED'?'Pending review':v.pay_dirt_ready===true?'Eligible for inspection':v.pay_dirt_ready===false?'Not established':'Not assessed')+image+inspectionGuideHTML(bp,label)+'</div>';
+  }).filter(Boolean);
+  return cards.length?'<h3>Individual photo inspection</h3><p>These views are shown independently. Same-board identity remains unconfirmed, so no combined grade or value is calculated.</p>'+cards.join(''):'';
+}
 function pcbGate(d){
   d=d||{};
   var t=d.three_answers||{},i=t.identity||{},r=t.recovery||{};
@@ -364,9 +388,9 @@ async function run(){
             :'<b>Economics withheld:</b> Board identity must be verified before value paths are compared.';
         }
       }else renderEconomics(d);
-      if(E('predictionBox'))E('predictionBox').innerHTML=(identityBlocked?identityHTML(d)+multiBoardReportHTML(d):'<h3>📸 SPIKE MULTI-PHOTO BOARD CASE</h3>'+identityHTML(d)+'<div class="type-box"><div class="type-name">'+safe(d.board_type||'Unknown')+'</div><b>Photos compared:</b> '+safe(confirmedPhotoCount)+'<br><b>Grade:</b> '+safe(d.grade||'N/A')+'<br><b>Confidence:</b> '+safe(d.confidence||0)+'%<br><b>Observed-feature score:</b> '+safe(d.score||0)+'<br><b>Recommendation:</b> '+safe(d.recommendation||'Manual review required.')+'<br><b>Engine:</b> '+safe(d.model||'Board Sense')+'</div>')+threeAnswersHTML(d);
+      if(E('predictionBox'))E('predictionBox').innerHTML=(identityBlocked?identityHTML(d)+multiBoardReportHTML(d)+(identityBlockKind(idg)==='clarification'&&p.mode==='multi_photo_identity_blocked'?separateViewInspectionHTML(p):''):'<h3>📸 SPIKE MULTI-PHOTO BOARD CASE</h3>'+identityHTML(d)+'<div class="type-box"><div class="type-name">'+safe(d.board_type||'Unknown')+'</div><b>Photos compared:</b> '+safe(confirmedPhotoCount)+'<br><b>Grade:</b> '+safe(d.grade||'N/A')+'<br><b>Confidence:</b> '+safe(d.confidence||0)+'%<br><b>Observed-feature score:</b> '+safe(d.score||0)+'<br><b>Recommendation:</b> '+safe(d.recommendation||'Manual review required.')+'<br><b>Engine:</b> '+safe(d.model||'Board Sense')+'</div>')+threeAnswersHTML(d);
       var mr=d.multi_board_material_report||{};
-      E('uploadStatus').textContent=identityBlocked?(identityBlockKind(idg)==='multiple'?(mr.status==='SEPARATE_REPORTS_READY'?'Case split: '+safe(mr.board_count)+' separate board reports ready. No identities or values were combined.':'Case stopped: evidence of separate boards in a frame or across views. Review the flagged photos.'):'Case paused: same-board identity is uncertain. Confirm it above if every photo is the same physical board, then analyze again.'):(idg.status==='OPERATOR_CONFIRMED_SAME_BOARD'?'User-confirmed same board. Analysis complete with limited identity confidence.':'Board identity checked. Three-answer board case complete.');
+      E('uploadStatus').textContent=identityBlocked?(identityBlockKind(idg)==='multiple'?(mr.status==='SEPARATE_REPORTS_READY'?'Case split: '+safe(mr.board_count)+' separate board reports ready. No identities or values were combined.':'Case stopped: evidence of separate boards in a frame or across views. Review the flagged photos.'):'Same-board identity is uncertain. Individual views are available below when supported. Confirm the checkbox only if you know they show one board to request a combined report.'):(idg.status==='OPERATOR_CONFIRMED_SAME_BOARD'?'User-confirmed same board. Analysis complete with limited identity confidence.':'Board identity checked. Three-answer board case complete.');
     }
     if(receiptHeaders&&p.status==='success'&&p.mode==='same_board_multi_photo')writeReceiptState(null);
   }catch(e){
@@ -416,3 +440,4 @@ function install(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
+
